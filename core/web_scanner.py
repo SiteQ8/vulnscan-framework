@@ -3,16 +3,16 @@ Web Vulnerability Scanner
 Modular web vulnerability detection engine.
 
 Supported modules:
-  sqli   — SQL Injection (error-based, boolean-blind, time-based)
-  xss    — Cross-Site Scripting (reflected, stored, DOM)
-  lfi    — Local File Inclusion / Path Traversal
-  rce    — Remote Code Execution
-  ssrf   — Server-Side Request Forgery
-  xxe    — XML External Entity Injection
-  csrf   — Cross-Site Request Forgery detection
-  idor   — Insecure Direct Object Reference
-  redirect — Open Redirect
-  headers — Security header misconfigurations
+  sqli: SQL Injection (error-based, boolean-blind, time-based)
+  xss: Cross-Site Scripting (reflected, stored, DOM)
+  lfi: Local File Inclusion / Path Traversal
+  rce: Remote Code Execution
+  ssrf: Server-Side Request Forgery
+  xxe: XML External Entity Injection
+  csrf: Cross-Site Request Forgery detection
+  idor: Insecure Direct Object Reference
+  redirect: Open Redirect
+  headers: Security header misconfigurations
 """
 
 import re

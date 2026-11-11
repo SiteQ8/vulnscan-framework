@@ -11,7 +11,7 @@ scan:
   # Crawl depth for web scanner
   depth: 3
 
-  # Delay between requests (seconds) — 0 for no rate limiting
+  # Delay between requests (seconds): 0 for no rate limiting
   rate_limit: 0
 
   # Verify SSL certificates (set true in production environments)

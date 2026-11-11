@@ -9,11 +9,11 @@ with open("requirements.txt") as f:
 setup(
     name="vulnscan-framework",
     version="1.0.0",
-    author="VulnScan Contributors",
+    author="Ali AlEnezi",
     description="Automated Penetration Testing & Vulnerability Scanning Framework with ML",
     long_description=long_description,
     long_description_content_type="text/markdown",
-    url="https://github.com/your-org/vulnscan-framework",
+    url="https://github.com/SiteQ8/vulnscan-framework",
     packages=find_packages(),
     python_requires=">=3.8",
     install_requires=requirements,
@@ -39,7 +39,7 @@ setup(
     ],
     keywords="penetration-testing vulnerability-scanner security recon web-security",
     project_urls={
-        "Bug Reports": "https://github.com/your-org/vulnscan-framework/issues",
-        "Source": "https://github.com/your-org/vulnscan-framework",
+        "Bug Reports": "https://github.com/SiteQ8/vulnscan-framework/issues",
+        "Source": "https://github.com/SiteQ8/vulnscan-framework",
     },
 )

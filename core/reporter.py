@@ -1,6 +1,6 @@
 """
 Report Generator
-Produces professional pentest reports in HTML, JSON, and PDF formats.
+Produces pentest reports in HTML, JSON, and PDF formats.
 """
 
 import json
