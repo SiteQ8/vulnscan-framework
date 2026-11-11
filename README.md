@@ -1,4 +1,4 @@
-# 🔍 VulnScan Framework
+# VulnScan Framework
 
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.8%2B-blue?logo=python&logoColor=white" alt="Python">
@@ -17,7 +17,7 @@
 
 ---
 
-## ✨ Features
+## Features
 
 | Feature | Description |
 |---|---|
@@ -32,7 +32,7 @@
 
 ---
 
-## 🚀 Quick Start
+## Quick Start
 
 ### Prerequisites
 - Python 3.8+
@@ -58,7 +58,7 @@ python main.py --help
 
 ---
 
-## 📖 Usage
+## Usage
 
 ### Basic Usage
 
@@ -111,7 +111,7 @@ python main.py --target https://example.com --config config/default.yaml
 
 ---
 
-## 🏗 Architecture
+## Architecture
 
 ```
 vulnscan-framework/
@@ -142,7 +142,7 @@ vulnscan-framework/
 
 ---
 
-## 🧪 Scan Modes
+## Scan Modes
 
 | Mode | Description | Phases Run |
 |---|---|---|
@@ -156,7 +156,7 @@ vulnscan-framework/
 
 ---
 
-## 🔍 Vulnerability Modules
+## Vulnerability Modules
 
 | Module | Technique | Severity |
 |---|---|---|
@@ -173,13 +173,13 @@ vulnscan-framework/
 
 ---
 
-## 🤖 Machine Learning Engine
+## Machine Learning Engine
 
 VulnScan's ML subsystem uses a **Random Forest + Gradient Boosting ensemble** to predict likely vulnerabilities before active exploitation attempts.
 
 ### How It Works
 
-1. **Feature Extraction** — Converts recon results into a numeric feature vector:
+1. **Feature Extraction**: Converts recon results into a numeric feature vector:
    - Technology stack (WordPress, PHP, Laravel, etc.)
    - Open port flags (Redis, MongoDB, RDP, etc.)
    - SSL/TLS health metrics
@@ -189,11 +189,11 @@ VulnScan's ML subsystem uses a **Random Forest + Gradient Boosting ensemble** to
    - WAF presence
    - Server version disclosure
 
-2. **Rule Engine** — 17 hand-crafted rules for deterministic high-confidence predictions
+2. **Rule Engine**: 17 hand-crafted rules for deterministic high-confidence predictions
 
-3. **ML Model** — Trained classifier predicts vulnerability classes with confidence scores
+3. **ML Model**: Trained classifier predicts vulnerability classes with confidence scores
 
-4. **Risk Scoring** — Combines finding severity with ML confidence into a 0–100 risk score
+4. **Risk Scoring**: Combines finding severity with ML confidence into a 0-100 risk score
 
 ### Training Your Own Model
 
@@ -218,10 +218,10 @@ has_wordpress,port_6379,ssl_valid,security_header_issues,...,vuln_type
 
 ---
 
-## 📊 Sample Report
+## Sample Report
 
 Reports include:
-- **Risk Score** (0–100) with severity breakdown
+- **Risk Score** (0-100) with severity breakdown
 - **Executive Summary** table
 - **Vulnerability table** with type, URL, parameter, description, remediation
 - **ML Predictions** with confidence percentages and CVE references
@@ -233,7 +233,7 @@ Reports include:
 
 ---
 
-## ⚙️ Configuration
+## Configuration
 
 Edit `config/default.yaml` to customize default behavior:
 
@@ -253,7 +253,7 @@ ml:
 
 ---
 
-## 🔌 Integrations
+## Integrations
 
 | Tool | How to Integrate |
 |---|---|
@@ -264,7 +264,7 @@ ml:
 
 ---
 
-## 🧪 Running Tests
+## Running Tests
 
 ```bash
 pip install pytest pytest-cov
@@ -273,7 +273,7 @@ pytest tests/ -v --cov=.
 
 ---
 
-## 🤝 Contributing
+## Contributing
 
 Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
 
@@ -291,7 +291,7 @@ Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines
 
 ---
 
-## 📋 Roadmap
+## Roadmap
 
 - [ ] Nuclei template integration
 - [ ] Shodan / Censys passive recon
@@ -306,13 +306,13 @@ Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines
 
 ---
 
-## 📄 License
+## License
 
-MIT License — see [LICENSE](LICENSE) for details.
+MIT License, see [LICENSE](LICENSE) for details.
 
 ---
 
-## ⚠️ Ethics & Legal
+## Ethics & Legal
 
 This tool must only be used for:
 - Authorized penetration tests with written scope of work
@@ -322,7 +322,3 @@ This tool must only be used for:
 - Security research in isolated lab environments
 
 **Unauthorized use against systems you do not own or have explicit permission to test is illegal under the Computer Fraud and Abuse Act (CFAA), the Computer Misuse Act (UK), and equivalent laws worldwide.**
-
----
-
-<p align="center">Built with ❤️ for the security community</p>
