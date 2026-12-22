@@ -26,7 +26,7 @@ To learn how it works, run it against a practice application on your own machine
 
 ## Run it
 
-It needs Python 3.9 or later. `nslookup` and `whois` are used when they are installed.
+It needs Python 3.10 or later. `nslookup` and `whois` are used when they are installed.
 
 ```bash
 git clone https://github.com/SiteQ8/vulnscan-framework.git
