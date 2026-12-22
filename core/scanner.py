@@ -1,7 +1,7 @@
 """
 Port & Service Scanner
-Performs TCP/UDP port scanning with service banner grabbing and
-version detection using a concurrent threading approach.
+Tries a TCP connection to each port, then reads the banner and the version when
+the service gives them.
 """
 
 import socket
@@ -53,17 +53,17 @@ PROBE_PAYLOADS = {
 }
 
 VULN_PORTS = {
-    23:    {"name": "Telnet", "issue": "Plaintext protocol — credentials transmitted unencrypted", "severity": "high"},
+    23:    {"name": "Telnet", "issue": "Passwords cross the network in plain text", "severity": "high"},
     21:    {"name": "FTP", "issue": "FTP may allow anonymous login or plaintext auth", "severity": "medium"},
-    139:   {"name": "NetBIOS", "issue": "NetBIOS session service exposed — SMB enumeration risk", "severity": "medium"},
-    445:   {"name": "SMB", "issue": "SMB exposed — potential EternalBlue/MS17-010 risk", "severity": "high"},
-    3389:  {"name": "RDP", "issue": "RDP exposed — BlueKeep CVE-2019-0708 risk, brute-force target", "severity": "high"},
-    5900:  {"name": "VNC", "issue": "VNC exposed — potential unauthenticated access", "severity": "high"},
-    6379:  {"name": "Redis", "issue": "Redis exposed — often unauthenticated by default", "severity": "critical"},
-    9200:  {"name": "Elasticsearch", "issue": "Elasticsearch API exposed — data exfiltration risk", "severity": "critical"},
-    27017: {"name": "MongoDB", "issue": "MongoDB exposed — often unauthenticated by default", "severity": "critical"},
-    4444:  {"name": "Backdoor", "issue": "Port 4444 open — potential backdoor/Metasploit listener", "severity": "critical"},
-    8888:  {"name": "Jupyter", "issue": "Jupyter Notebook exposed — potential RCE without auth", "severity": "critical"},
+    139:   {"name": "NetBIOS", "issue": "NetBIOS is exposed and can list shares and users", "severity": "medium"},
+    445:   {"name": "SMB", "issue": "SMB is exposed. Check for MS17-010 (EternalBlue)", "severity": "high"},
+    3389:  {"name": "RDP", "issue": "RDP is exposed. Check for CVE-2019-0708 (BlueKeep) and for password guessing", "severity": "high"},
+    5900:  {"name": "VNC", "issue": "VNC is exposed. Check that it asks for a password", "severity": "high"},
+    6379:  {"name": "Redis", "issue": "Redis is exposed and often has no password", "severity": "critical"},
+    9200:  {"name": "Elasticsearch", "issue": "The Elasticsearch API is exposed. Check that it asks who is calling", "severity": "critical"},
+    27017: {"name": "MongoDB", "issue": "MongoDB is exposed and often has no password", "severity": "critical"},
+    4444:  {"name": "Backdoor", "issue": "Port 4444 is the default of a well known attack tool. Find out what listens on it", "severity": "critical"},
+    8888:  {"name": "Jupyter", "issue": "Jupyter runs code for whoever reaches it. Check that it asks for a token", "severity": "critical"},
 }
 
 
@@ -105,7 +105,7 @@ class PortScanner:
 
     def scan(self) -> dict:
         """Scan all ports and return results dict."""
-        self.logger.info(f"  [*] Scanning {self.ip} — {len(self.ports)} ports | {self.threads} threads")
+        self.logger.info(f"  [*] Scanning {self.ip}: {len(self.ports)} ports, {self.threads} threads")
         results = {}
 
         with ThreadPoolExecutor(max_workers=self.threads) as executor:
@@ -118,7 +118,7 @@ class PortScanner:
                     if port_result["state"] == "open":
                         vuln_note = ""
                         if port in VULN_PORTS:
-                            vuln_note = f" ⚠  {VULN_PORTS[port]['issue']}"
+                            vuln_note = f" ({VULN_PORTS[port]['issue']})"
                         self.logger.info(
                             f"  [OPEN] {port}/{port_result['protocol']} "
                             f"{port_result['service']} "

@@ -10,8 +10,7 @@ import json
 from unittest.mock import MagicMock, patch
 
 
-# ── Test: Port Scanner ─────────────────────────────────────────────────────────
-
+# Port Scanner
 class TestPortScanner:
     def test_parse_port_range_simple(self):
         from core.scanner import PortScanner
@@ -56,8 +55,7 @@ class TestPortScanner:
         assert vulns[0]["severity"] == "critical"
 
 
-# ── Test: Web Vulnerability Scanner ───────────────────────────────────────────
-
+# Web Vulnerability Scanner
 class TestWebScanner:
     def test_extract_params(self):
         from core.web_scanner import WebVulnScanner
@@ -91,8 +89,7 @@ class TestWebScanner:
         assert matched
 
 
-# ── Test: Recon Engine ─────────────────────────────────────────────────────────
-
+# Recon Engine
 class TestReconEngine:
     def test_normalize_target_adds_https(self):
         from core.recon import ReconEngine
@@ -122,8 +119,7 @@ class TestReconEngine:
         assert len(WAF_SIGNATURES) >= 5
 
 
-# ── Test: ML Predictor ─────────────────────────────────────────────────────────
-
+# ML Predictor
 class TestMLPredictor:
     def test_extract_features_returns_dict(self):
         from ml.predictor import VulnPredictor
@@ -206,8 +202,7 @@ class TestMLPredictor:
         assert "vuln_type" in rows[0]
 
 
-# ── Test: Reporter ─────────────────────────────────────────────────────────────
-
+# Reporter
 class TestReporter:
     def test_json_report_generation(self, tmp_path):
         from core.reporter import ReportGenerator
@@ -253,9 +248,27 @@ class TestReporter:
         assert "VulnScan" in content
         assert "example.com" in content
 
+    def test_what_a_host_sends_is_printed_as_text(self, tmp_path):
+        from core.reporter import ReportGenerator
+        banner = "<script>alert(1)</script>"
+        results = {
+            "target": "http://192.168.1.10",
+            "ports": {80: {"state": "open", "service": "HTTP", "banner": banner}},
+            "vulnerabilities": [{"type": banner, "severity": "high", "url": "http://192.168.1.10/?q=1"}],
+            "recon": {"technologies": [banner], "open_paths": [{"path": banner, "status": 200}]},
+        }
+        with open(ReportGenerator(results, output_dir=str(tmp_path)).generate("html"), encoding="utf-8") as f:
+            content = f.read()
+        assert "<script>" not in content
+        assert content.count("&lt;script&gt;") == 4
 
-# ── Test: Crawler ──────────────────────────────────────────────────────────────
+    def test_pdf_report_generation(self, tmp_path):
+        from core.reporter import ReportGenerator
+        results = {"target": "http://192.168.1.10/?a=1&b=2", "vulnerabilities": [{"type": "XSS <reflected>", "severity": "high"}]}
+        assert os.path.getsize(ReportGenerator(results, output_dir=str(tmp_path)).generate("pdf")) > 1000
 
+
+# Crawler
 class TestCrawler:
     def test_extract_links(self):
         from utils.crawler import Crawler

@@ -10,7 +10,7 @@ setup(
     name="vulnscan-framework",
     version="1.0.0",
     author="Ali AlEnezi",
-    description="Automated Penetration Testing & Vulnerability Scanning Framework with ML",
+    description="Scans one host in stages, from open ports to web tests, and writes a report",
     long_description=long_description,
     long_description_content_type="text/markdown",
     url="https://github.com/SiteQ8/vulnscan-framework",

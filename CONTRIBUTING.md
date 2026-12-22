@@ -1,49 +1,30 @@
-# Contributing to VulnScan Framework
+# Contributing
 
-Thank you for your interest in contributing! Here's how to get involved.
+The most useful reports are about findings that were wrong. Say what was reported, what the page really does and which test it came from, and leave out the name and the address of the site.
 
-## Getting Started
+## Set up
 
-1. Fork the repository and clone it locally
-2. Create a virtual environment: `python -m venv venv && source venv/bin/activate`
-3. Install dev dependencies: `pip install -r requirements.txt pytest flake8`
-4. Create a feature branch: `git checkout -b feature/your-feature-name`
+```bash
+git clone https://github.com/SiteQ8/vulnscan-framework.git
+cd vulnscan-framework
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt pytest flake8
+.venv/bin/python -m pytest tests
+```
 
-## Code Style
+## Add a web test
 
-- Follow PEP 8
-- Max line length: 120 characters
-- Type hints encouraged
-- Docstrings on all public classes and methods
+1. Write a `_test_<name>()` method in `WebVulnScanner`, in `core/web_scanner.py`. It must not change or delete anything on the server.
+2. Register it in `module_map` inside `scan()`, and in `DEFAULT_MODULES` if it should run every time.
+3. Add a test in `tests/test_framework.py` that needs no server.
+4. Add its line to the table in the README.
 
-## Adding a Vulnerability Module
+## Add a rule
 
-1. Add payload lists and detection patterns to `core/web_scanner.py`
-2. Implement `_test_<module>()` method in `WebVulnScanner`
-3. Register it in `module_map` inside `scan()`
-4. Add it to `DEFAULT_MODULES` list
-5. Write tests in `tests/test_framework.py`
+Add an entry to `RULE_ENGINE` in `ml/predictor.py` with a name, a condition, what to check for, a level, a percentage and the CVE numbers if there are any. Look up each CVE before you write what it is.
 
-## Adding an ML Rule
+Lines are 120 characters long at most. By contributing you agree that your work is under the MIT licence.
 
-1. Add an entry to the `RULE_ENGINE` list in `ml/predictor.py`
-2. Define: `name`, `condition` (lambda), `predicted_vulns`, `severity`, `confidence_base`, `cve_refs`
+## A flaw in the scanner itself
 
-## Submitting a Pull Request
-
-- Ensure all tests pass: `pytest tests/ -v`
-- Run linting: `flake8 . --max-line-length=120`
-- Update README if needed
-- Reference any related issues
-
-## Reporting Bugs
-
-Open an issue with:
-- Python version
-- Operating system  
-- Reproduction steps
-- Expected vs actual behavior
-
-## Security Disclosures
-
-If you find a security issue in VulnScan itself, please email security@your-org.com instead of opening a public issue.
+Write to site@hotmail.com and please do not open a public issue for it.

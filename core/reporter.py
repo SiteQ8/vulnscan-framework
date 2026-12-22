@@ -1,30 +1,93 @@
-"""
-Report Generator
-Produces pentest reports in HTML, JSON, and PDF formats.
-"""
+"""Writes the report of a scan as an HTML page, a JSON file or a PDF."""
 
+import html
 import json
 import os
-import hashlib
 from datetime import datetime
 from utils.logger import get_logger
 
+SEVERITIES = ["critical", "high", "medium", "low", "info"]
+NOTICE = "Only for systems you own or have written permission to test."
 
-SEVERITY_COLORS = {
-    "critical": "#dc2626",
-    "high":     "#ea580c",
-    "medium":   "#d97706",
-    "low":      "#65a30d",
-    "info":     "#0284c7",
+STYLE = """
+:root {
+  --ground: #faf7fb; --panel: #ffffff; --line: #dfd5e4; --ink: #251430; --soft: #64546d; --accent: #3d1f4a;
+  --critical: #a11235; --high: #9a4600; --medium: #725500; --low: #3a673a; --info: #2c5c82;
 }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 16px/1.6 system-ui, -apple-system, 'Segoe UI', sans-serif; }
+h1, h2, p, dl, dd, ul { margin: 0; }
+h1 { font-size: 1.75rem; line-height: 1.25; }
+h2 { font-size: 1.25rem; line-height: 1.35; }
+code { font: .9375em ui-monospace, Menlo, Consolas, 'DejaVu Sans Mono', monospace; overflow-wrap: anywhere; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+header { background: var(--accent); color: #fff; padding: 32px 0; }
+header code { display: block; margin-top: 4px; font-size: 1.0625rem; }
+header dl { display: flex; flex-wrap: wrap; gap: 8px 40px; margin-top: 20px; }
+header dt { color: #d8c8df; font-size: .875rem; }
+.sum { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 32px 64px; align-items: center; padding: 36px 0; }
+.score { display: flex; align-items: baseline; gap: 12px; }
+.score b { font-size: 3.5rem; line-height: 1; }
+.sum p + p { margin-top: 8px; color: var(--soft); }
+.counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+.counts div { display: flex; flex-direction: column-reverse; padding: 16px 20px; border-left: 1px solid var(--line); }
+.counts div:first-child { border-left: 0; }
+.counts dd { font-size: 1.75rem; font-weight: 600; line-height: 1.2; }
+.counts dt { color: var(--soft); }
+section { padding-bottom: 40px; }
+section > p { margin-top: 6px; color: var(--soft); }
+table { width: 100%; margin-top: 14px; border-collapse: collapse; }
+th, td { padding: 12px 20px 12px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+th { color: var(--soft); font-weight: 400; font-size: .875rem; }
+td > b { display: block; }
+.findings td:nth-child(2) { width: 36%; }
+td ul { padding-left: 1.1em; }
+.critical { color: var(--critical); } .high { color: var(--high); } .medium { color: var(--medium); } .low { color: var(--low); } .info { color: var(--info); }
+.sev { width: 6.5em; font-weight: 600; }
+.site { display: grid; grid-template-columns: 12em minmax(0, 1fr); margin-top: 14px; }
+.site dt, .site dd { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.site dt { color: var(--soft); }
+footer { padding: 24px 0 40px; border-top: 1px solid var(--line); color: var(--soft); font-size: .9375rem; }
+@media (max-width: 760px) {
+  .sum { grid-template-columns: minmax(0, 1fr); }
+  .counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .counts div:nth-child(3) { border-left: 0; }
+  .counts div:nth-child(n+3) { border-top: 1px solid var(--line); }
+  thead { display: none; }
+  tr { display: block; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  td, .sev, .findings td:nth-child(2) { display: block; width: auto; padding: 2px 0; border: 0; }
+  .site { grid-template-columns: minmax(0, 1fr); }
+  .site dt { padding-bottom: 0; border: 0; }
+  .site dd { padding-top: 0; }
+}
+@media print { body { background: #fff; } tr { break-inside: avoid; } header { color: var(--ink); background: none; } header dt { color: var(--soft); } }
+"""
 
-SEVERITY_BG = {
-    "critical": "#fef2f2",
-    "high":     "#fff7ed",
-    "medium":   "#fffbeb",
-    "low":      "#f7fee7",
-    "info":     "#f0f9ff",
-}
+
+def esc(value) -> str:
+    """What a scanned host sends back is only ever printed as text."""
+    return html.escape(str("" if value is None else value), quote=True)
+
+
+def when(stamp: str) -> str:
+    return str(stamp)[:16].replace("T", " ") if stamp else "unknown"
+
+
+def score_word(score: float) -> str:
+    return "Critical" if score >= 70 else "High" if score >= 50 else "Medium" if score >= 30 else "Low"
+
+
+def table(name: str, heads: list, rows: list) -> str:
+    if not rows:
+        return ""
+    head = "".join(f"<th>{h}</th>" for h in heads)
+    return f'<table class="{name}"><thead><tr>{head}</tr></thead><tbody>{"".join(rows)}</tbody></table>'
+
+
+def section(title: str, body: str, note: str = "") -> str:
+    if not body:
+        return ""
+    return f"<section><h2>{title}</h2>{f'<p>{note}</p>' if note else ''}{body}</section>"
 
 
 class ReportGenerator:
@@ -46,327 +109,187 @@ class ReportGenerator:
         else:
             raise ValueError(f"Unknown format: {fmt}")
 
-    # ── HTML Report ────────────────────────────────────────────────────────────
+    def _path(self, ending: str) -> str:
+        return os.path.join(self.output_dir, f"report_{self.target_slug}_{self.timestamp}.{ending}")
+
+    def _by_severity(self, items: list) -> list:
+        order = {s: i for i, s in enumerate(SEVERITIES)}
+        return sorted(items, key=lambda v: order.get(str(v.get("severity", "info")).lower(), len(order)))
+
+    # HTML
 
     def _generate_html(self) -> str:
-        path = os.path.join(self.output_dir, f"report_{self.target_slug}_{self.timestamp}.html")
         r = self.results
-        vulns = r.get("vulnerabilities", [])
-        preds = r.get("ml_predictions", [])
-        ports = r.get("ports", {})
+        vulns = self._by_severity(r.get("vulnerabilities", []))
         recon = r.get("recon", {})
-        risk_score = r.get("risk_score", 0)
+        score = r.get("risk_score", 0)
+        counts = {s: sum(1 for v in vulns if str(v.get("severity", "info")).lower() == s) for s in SEVERITIES}
+        word = score_word(score)
+        figures = "".join(f"<div><dt>{s.capitalize()}</dt><dd class=\"{s}\">{counts[s]}</dd></div>" for s in SEVERITIES[:4])
 
-        severity_counts = {s: 0 for s in ["critical", "high", "medium", "low", "info"]}
-        for v in vulns:
-            s = v.get("severity", "info").lower()
-            severity_counts[s] = severity_counts.get(s, 0) + 1
-
-        open_ports = {p: d for p, d in ports.items() if isinstance(d, dict) and d.get("state") == "open"}
-
-        vuln_rows = ""
-        for i, v in enumerate(vulns):
-            sev = v.get("severity", "info").lower()
-            color = SEVERITY_COLORS.get(sev, "#64748b")
-            bg = SEVERITY_BG.get(sev, "#f8fafc")
-            vuln_rows += f"""
-            <tr style="background:{bg}">
-                <td><span class="badge" style="background:{color};color:white">{sev.upper()}</span></td>
-                <td><strong>{v.get('type','')}</strong></td>
-                <td><code>{v.get('url','')[:80]}</code></td>
-                <td><code>{v.get('parameter','')}</code></td>
-                <td><small>{v.get('description','')[:120]}</small></td>
-                <td><small style="color:#166534">{v.get('remediation','')[:100]}</small></td>
-            </tr>"""
-
-        port_rows = ""
-        for port, data in sorted(open_ports.items(), key=lambda x: int(x[0])):
-            vuln_note = data.get("vulnerability", {}).get("issue", "")
-            vuln_html = f'<br><span style="color:#dc2626;font-size:11px">⚠ {vuln_note}</span>' if vuln_note else ""
-            port_rows += f"""
-            <tr>
-                <td><strong>{port}</strong></td>
-                <td>{data.get('protocol','tcp').upper()}</td>
-                <td>{data.get('service','')}</td>
-                <td><code style="font-size:11px">{data.get('version','') or data.get('banner','')[:60]}</code>{vuln_html}</td>
-            </tr>"""
-
-        pred_cards = ""
-        for pred in preds[:10]:
-            sev = pred.get("severity", "medium").lower()
-            color = SEVERITY_COLORS.get(sev, "#64748b")
-            cves = ", ".join(pred.get("cve_refs", [])) or "N/A"
-            vulns_list = "".join(f"<li>{v}</li>" for v in pred.get("predicted_vulns", []))
-            pred_cards += f"""
-            <div class="pred-card" style="border-left:4px solid {color}">
-                <div class="pred-header">
-                    <span class="badge" style="background:{color};color:white">{sev.upper()}</span>
-                    <strong>{pred.get('name','')}</strong>
-                    <span class="confidence">Confidence: {pred.get('confidence_pct','')}</span>
-                </div>
-                <ul>{vulns_list}</ul>
-                <div class="cve-refs">CVE References: {cves}</div>
-                <div style="font-size:11px;color:#6b7280">Source: {pred.get('source','')}</div>
-            </div>"""
-
-        techs = recon.get("technologies", [])
-        tech_badges = "".join(f'<span class="tech-badge">{t}</span>' for t in techs)
-
-        subdomains = recon.get("subdomains", [])
-        sub_rows = "".join(f"<tr><td>{s.get('subdomain','')}</td><td>{s.get('ip','')}</td></tr>" for s in subdomains)
-
-        exposed_paths = recon.get("open_paths", [])
-        def _mk_path_row(p):
-            sev = p.get("severity", "low")
-            c = SEVERITY_COLORS.get(sev, "#64748b")
-            return ("<tr><td><code>" + p.get("path","") + "</code></td>"
-                    "<td><span class='badge' style='background:" + c + ";color:white'>"
-                    + sev.upper() + "</span></td>"
-                    "<td>" + str(p.get("status","")) + "</td></tr>")
-        path_rows = "".join(_mk_path_row(p) for p in exposed_paths)
-
-        risk_color = "#dc2626" if risk_score >= 70 else ("#d97706" if risk_score >= 40 else "#16a34a")
-        risk_label = "CRITICAL" if risk_score >= 70 else ("HIGH" if risk_score >= 50 else ("MEDIUM" if risk_score >= 30 else "LOW"))
-
-        waf = recon.get("waf", {})
-        ssl = recon.get("ssl_cert", {})
-
-        html = f"""<!DOCTYPE html>
+        page = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>VulnScan Report — {r.get('target','')}</title>
-<style>
-  :root {{
-    --primary: #1e293b;
-    --accent: #3b82f6;
-    --danger: #dc2626;
-  }}
-  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
-  body {{ font-family: 'Segoe UI', system-ui, sans-serif; background: #f1f5f9; color: #1e293b; }}
-  .header {{ background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%); color: white; padding: 40px 60px; }}
-  .header h1 {{ font-size: 2rem; letter-spacing: -0.5px; }}
-  .header .meta {{ margin-top: 8px; opacity: 0.7; font-size: 14px; }}
-  .container {{ max-width: 1200px; margin: 0 auto; padding: 30px 20px; }}
-  .grid-3 {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 24px; }}
-  .grid-2 {{ display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-bottom: 24px; }}
-  .card {{ background: white; border-radius: 12px; padding: 24px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }}
-  .card h2 {{ font-size: 1.1rem; color: #475569; margin-bottom: 16px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600; }}
-  .card h3 {{ font-size: 1rem; margin-bottom: 12px; }}
-  .risk-score {{ font-size: 4rem; font-weight: 800; color: {risk_color}; line-height: 1; }}
-  .risk-label {{ font-size: 1.2rem; color: {risk_color}; font-weight: 600; margin-top: 4px; }}
-  .stat {{ text-align: center; padding: 16px; }}
-  .stat .num {{ font-size: 2.5rem; font-weight: 800; }}
-  .stat .label {{ font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: #64748b; margin-top: 4px; }}
-  .badge {{ display: inline-block; padding: 2px 10px; border-radius: 9999px; font-size: 11px; font-weight: 700; }}
-  table {{ width: 100%; border-collapse: collapse; font-size: 13px; }}
-  th {{ background: #f8fafc; padding: 10px 12px; text-align: left; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; color: #64748b; border-bottom: 1px solid #e2e8f0; }}
-  td {{ padding: 10px 12px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }}
-  tr:hover td {{ background: #f8fafc; }}
-  code {{ background: #f1f5f9; padding: 1px 6px; border-radius: 4px; font-family: monospace; font-size: 12px; word-break: break-all; }}
-  .tech-badge {{ display: inline-block; background: #dbeafe; color: #1d4ed8; padding: 3px 10px; border-radius: 9999px; font-size: 12px; margin: 2px; }}
-  .pred-card {{ background: white; border-radius: 10px; padding: 16px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }}
-  .pred-header {{ display: flex; align-items: center; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }}
-  .confidence {{ margin-left: auto; font-size: 13px; font-weight: 700; color: #3b82f6; }}
-  .pred-card ul {{ padding-left: 20px; font-size: 13px; color: #475569; margin: 8px 0; }}
-  .cve-refs {{ font-size: 11px; color: #6b7280; }}
-  .section {{ margin-bottom: 28px; }}
-  .section-title {{ font-size: 1.2rem; font-weight: 700; color: #0f172a; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }}
-  .ssl-item {{ display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #f1f5f9; font-size: 13px; }}
-  .footer {{ text-align: center; padding: 30px; color: #94a3b8; font-size: 12px; }}
-  @media (max-width: 768px) {{ .grid-3,.grid-2 {{ grid-template-columns: 1fr; }} }}
-</style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scan report: {esc(r.get('target', ''))}</title>
+<style>{STYLE}</style>
 </head>
 <body>
-<div class="header">
-  <h1>🔍 VulnScan Security Report</h1>
-  <div class="meta">
-    <strong>Target:</strong> {r.get('target','')} &nbsp;|&nbsp;
-    <strong>Mode:</strong> {r.get('mode','')} &nbsp;|&nbsp;
-    <strong>Started:</strong> {r.get('scan_start','')} &nbsp;|&nbsp;
-    <strong>Finished:</strong> {r.get('scan_end','')}
-  </div>
-</div>
-
-<div class="container">
-
-  <!-- Risk Overview -->
-  <div class="section">
-    <div class="grid-3">
-      <div class="card" style="grid-column: span 1;">
-        <h2>Overall Risk Score</h2>
-        <div class="risk-score">{risk_score}</div>
-        <div class="risk-label">{risk_label} RISK</div>
-        <div style="margin-top:12px;font-size:12px;color:#64748b">Score out of 100 based on findings severity and count</div>
-      </div>
-      <div class="card">
-        <h2>Vulnerabilities Found</h2>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-          <div class="stat"><div class="num" style="color:{SEVERITY_COLORS['critical']}">{severity_counts['critical']}</div><div class="label">Critical</div></div>
-          <div class="stat"><div class="num" style="color:{SEVERITY_COLORS['high']}">{severity_counts['high']}</div><div class="label">High</div></div>
-          <div class="stat"><div class="num" style="color:{SEVERITY_COLORS['medium']}">{severity_counts['medium']}</div><div class="label">Medium</div></div>
-          <div class="stat"><div class="num" style="color:{SEVERITY_COLORS['low']}">{severity_counts['low']}</div><div class="label">Low</div></div>
-        </div>
-      </div>
-      <div class="card">
-        <h2>Scan Coverage</h2>
-        <div class="ssl-item"><span>Open Ports</span><strong>{len(open_ports)}</strong></div>
-        <div class="ssl-item"><span>Technologies Found</span><strong>{len(techs)}</strong></div>
-        <div class="ssl-item"><span>Subdomains</span><strong>{len(subdomains)}</strong></div>
-        <div class="ssl-item"><span>Exposed Paths</span><strong>{len(exposed_paths)}</strong></div>
-        <div class="ssl-item"><span>ML Predictions</span><strong>{len(preds)}</strong></div>
-        <div class="ssl-item"><span>WAF Detected</span><strong>{"✅ " + waf.get('name','Yes') if waf.get('detected') else "❌ No"}</strong></div>
-      </div>
+<header><div class="wrap">
+  <h1>Scan report</h1>
+  <code>{esc(r.get('target', ''))}</code>
+  <dl>
+    <div><dt>Mode</dt><dd>{esc(r.get('mode', ''))}</dd></div>
+    <div><dt>Started</dt><dd>{esc(when(r.get('scan_start', '')))}</dd></div>
+    <div><dt>Finished</dt><dd>{esc(when(r.get('scan_end', '')))}</dd></div>
+  </dl>
+</div></header>
+<main class="wrap">
+  <div class="sum">
+    <div>
+      <p class="score {word.lower()}"><b>{esc(score)}</b> {word} risk</p>
+      <p>Points for each finding and each likely problem, added up to 100 at most. It helps to order the work, and it does not replace reading the findings.</p>
     </div>
+    <dl class="counts">{figures}</dl>
   </div>
-
-  <!-- Technologies -->
-  {"<div class='section'><div class='section-title'>🛠 Detected Technologies</div><div class='card'>" + tech_badges + "</div></div>" if techs else ""}
-
-  <!-- SSL -->
-  {"<div class='section'><div class='section-title'>🔒 SSL/TLS Certificate</div><div class='card'><div class='ssl-item'><span>Valid</span><strong>" + ("✅ Yes" if ssl.get("valid") else "❌ No") + "</strong></div><div class='ssl-item'><span>Issuer</span><strong>" + str(ssl.get("issuer",{}).get("organizationName","Unknown")) + "</strong></div><div class='ssl-item'><span>Days Remaining</span><strong>" + str(ssl.get("days_remaining","?")) + " days</strong></div><div class='ssl-item'><span>SANs</span><strong>" + str(len(ssl.get("alt_names",[]))) + "</strong></div></div></div>" if ssl else ""}
-
-  <!-- Vulnerabilities Table -->
-  <div class="section">
-    <div class="section-title">🐛 Detected Vulnerabilities ({len(vulns)})</div>
-    <div class="card" style="padding:0;overflow-x:auto">
-      <table>
-        <thead><tr><th>Severity</th><th>Type</th><th>URL</th><th>Parameter</th><th>Description</th><th>Remediation</th></tr></thead>
-        <tbody>{vuln_rows if vuln_rows else "<tr><td colspan='6' style='text-align:center;padding:20px;color:#94a3b8'>No vulnerabilities detected</td></tr>"}</tbody>
-      </table>
-    </div>
-  </div>
-
-  <!-- ML Predictions -->
-  {"<div class='section'><div class='section-title'>🤖 ML Vulnerability Predictions (" + str(len(preds)) + ")</div>" + pred_cards + "</div>" if preds else ""}
-
-  <!-- Open Ports -->
-  {"<div class='section'><div class='section-title'>🔌 Open Ports (" + str(len(open_ports)) + ")</div><div class='card' style='padding:0;overflow-x:auto'><table><thead><tr><th>Port</th><th>Protocol</th><th>Service</th><th>Banner / Notes</th></tr></thead><tbody>" + port_rows + "</tbody></table></div></div>" if port_rows else ""}
-
-  <!-- Subdomains -->
-  {"<div class='section'><div class='section-title'>🌐 Discovered Subdomains (" + str(len(subdomains)) + ")</div><div class='card' style='padding:0;overflow-x:auto'><table><thead><tr><th>Subdomain</th><th>IP Address</th></tr></thead><tbody>" + sub_rows + "</tbody></table></div></div>" if sub_rows else ""}
-
-  <!-- Exposed Paths -->
-  {"<div class='section'><div class='section-title'>📂 Exposed Sensitive Paths (" + str(len(exposed_paths)) + ")</div><div class='card' style='padding:0;overflow-x:auto'><table><thead><tr><th>Path</th><th>Severity</th><th>HTTP Status</th></tr></thead><tbody>" + path_rows + "</tbody></table></div></div>" if path_rows else ""}
-
-</div>
-<div class="footer">
-  Generated by <strong>VulnScan Framework</strong> — {datetime.now().strftime('%Y-%m-%d %H:%M UTC')} —
-  <a href="https://github.com/your-org/vulnscan-framework" style="color:#3b82f6">github.com/your-org/vulnscan-framework</a>
-  <br><em>For authorized security testing only.</em>
-</div>
-</body></html>"""
-
+  {self._findings(vulns)}
+  {self._likely(r.get('ml_predictions', []))}
+  {self._ports(r.get('ports', {}))}
+  {self._site(recon)}
+</main>
+<footer><div class="wrap">VulnScan Framework, by Ali AlEnezi. {NOTICE}</div></footer>
+</body>
+</html>
+"""
+        path = self._path("html")
         with open(path, "w", encoding="utf-8") as f:
-            f.write(html)
+            f.write(page)
         return path
 
-    # ── JSON Report ────────────────────────────────────────────────────────────
+    def _findings(self, vulns: list) -> str:
+        rows = []
+        for v in vulns:
+            sev = str(v.get("severity", "info")).lower()
+            where = f"<code>{esc(v.get('url', ''))}</code>"
+            if v.get("parameter") not in (None, "", "N/A"):
+                where += f"<br>in <code>{esc(v['parameter'])}</code>"
+            rows.append(
+                f"<tr><td class=\"sev {sev if sev in SEVERITIES else 'info'}\">{esc(sev.capitalize())}</td>"
+                f"<td><b>{esc(v.get('type', ''))}</b>{where}</td>"
+                f"<td>{esc(v.get('description', ''))}</td><td>{esc(v.get('remediation', ''))}</td></tr>"
+            )
+        body = table("findings", ["Level", "Finding", "What it means", "How to fix it"], rows)
+        return section("Findings", body or "<p>The tests that ran found nothing. That does not prove that nothing is there.</p>")
+
+    def _likely(self, preds: list) -> str:
+        rows = []
+        for p in preds[:10]:
+            sev = str(p.get("severity", "medium")).lower()
+            checks = "".join(f"<li>{esc(x)}</li>" for x in p.get("predicted_vulns", []))
+            refs = ", ".join(p.get("cve_refs", []))
+            rows.append(
+                f"<tr><td class=\"sev {sev if sev in SEVERITIES else 'info'}\">{esc(sev.capitalize())}</td>"
+                f"<td><b>{esc(p.get('name', ''))}</b>{esc(p.get('confidence_pct', ''))}</td>"
+                f"<td><ul>{checks}</ul></td><td>{esc(refs)}</td></tr>"
+            )
+        return section("Likely problems", table("likely", ["Level", "Seen, and how likely", "Check for", "CVE"], rows),
+                       "Guesses from what is open and what the site runs. None of these was tested.")
+
+    def _ports(self, ports: dict) -> str:
+        rows = []
+        for port, d in sorted(((int(p), d) for p, d in ports.items() if isinstance(d, dict) and d.get("state") == "open"), key=lambda x: x[0]):
+            rows.append(
+                f"<tr><td><b>{port}</b></td><td>{esc(d.get('service', ''))}</td>"
+                f"<td><code>{esc(d.get('version') or str(d.get('banner', ''))[:60])}</code></td>"
+                f"<td>{esc(d.get('vulnerability', {}).get('issue', ''))}</td></tr>"
+            )
+        return section("Open ports", table("ports", ["Port", "Service", "Version or banner", "Note"], rows))
+
+    def _site(self, recon: dict) -> str:
+        if not recon:
+            return ""
+        facts = []
+        if recon.get("technologies"):
+            facts.append(("Technologies", esc(", ".join(sorted(recon["technologies"])))))
+        cert = recon.get("ssl_cert") or {}
+        if cert.get("valid"):
+            facts.append(("Certificate", f"Valid, from {esc(cert.get('issuer', {}).get('organizationName', 'an unnamed issuer'))}, "
+                                         f"{esc(cert.get('days_remaining', '?'))} days left, {len(cert.get('alt_names', []))} names"))
+        elif cert:
+            facts.append(("Certificate", esc("; ".join(i.get("issue", "") for i in cert.get("issues", [])) or "Not read")))
+        waf = recon.get("waf") or {}
+        facts.append(("Application firewall", f"{esc(waf.get('name'))}, {esc(waf.get('confidence', 0))}% sure" if waf.get("detected") else "None seen"))
+        if recon.get("subdomains"):
+            facts.append(("Subdomains", "<br>".join(f"<code>{esc(s.get('subdomain', ''))}</code> {esc(s.get('ip', ''))}" for s in recon["subdomains"])))
+        if recon.get("open_paths"):
+            facts.append(("Paths that answer", "<br>".join(f"<code>{esc(p.get('path', ''))}</code> {esc(p.get('status', ''))}" for p in recon["open_paths"])))
+        return section("What the site shows", "<dl class=\"site\">" + "".join(f"<dt>{t}</dt><dd>{d}</dd>" for t, d in facts) + "</dl>")
+
+    # JSON
 
     def _generate_json(self) -> str:
-        path = os.path.join(self.output_dir, f"report_{self.target_slug}_{self.timestamp}.json")
+        path = self._path("json")
         with open(path, "w", encoding="utf-8") as f:
             json.dump(self.results, f, indent=2, default=str)
         return path
 
-    # ── PDF Report (via reportlab) ─────────────────────────────────────────────
+    # PDF, with reportlab
 
     def _generate_pdf(self) -> str:
-        path = os.path.join(self.output_dir, f"report_{self.target_slug}_{self.timestamp}.pdf")
+        path = self._path("pdf")
         try:
             from reportlab.lib.pagesizes import A4
             from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
             from reportlab.lib import colors
             from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
             from reportlab.lib.units import cm
-
-            doc = SimpleDocTemplate(path, pagesize=A4, rightMargin=2*cm, leftMargin=2*cm,
-                                    topMargin=2*cm, bottomMargin=2*cm)
-            styles = getSampleStyleSheet()
-            story = []
-
-            title_style = ParagraphStyle("title", parent=styles["Heading1"], fontSize=20,
-                                         textColor=colors.HexColor("#0f172a"), spaceAfter=6)
-            subtitle_style = ParagraphStyle("sub", parent=styles["Normal"], fontSize=10,
-                                            textColor=colors.HexColor("#64748b"), spaceAfter=20)
-            h2_style = ParagraphStyle("h2", parent=styles["Heading2"], fontSize=13,
-                                      textColor=colors.HexColor("#1e293b"), spaceAfter=8)
-            body_style = ParagraphStyle("body", parent=styles["Normal"], fontSize=9, spaceAfter=4)
-
-            r = self.results
-            vulns = r.get("vulnerabilities", [])
-            risk_score = r.get("risk_score", 0)
-
-            story.append(Paragraph("VulnScan Security Assessment Report", title_style))
-            story.append(Paragraph(
-                f"Target: {r.get('target','')} | Mode: {r.get('mode','')} | Risk Score: {risk_score}/100",
-                subtitle_style
-            ))
-            story.append(Spacer(1, 0.3*cm))
-
-            # Summary table
-            story.append(Paragraph("Executive Summary", h2_style))
-            sev_counts = {s: sum(1 for v in vulns if v.get("severity","").lower() == s)
-                          for s in ["critical", "high", "medium", "low"]}
-            summary_data = [
-                ["Metric", "Value"],
-                ["Target", r.get("target", "")],
-                ["Scan Mode", r.get("mode", "")],
-                ["Risk Score", f"{risk_score}/100"],
-                ["Critical Findings", str(sev_counts["critical"])],
-                ["High Findings", str(sev_counts["high"])],
-                ["Medium Findings", str(sev_counts["medium"])],
-                ["Low Findings", str(sev_counts["low"])],
-                ["ML Predictions", str(len(r.get("ml_predictions", [])))],
-            ]
-            t = Table(summary_data, colWidths=[6*cm, 11*cm])
-            t.setStyle(TableStyle([
-                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1e293b")),
-                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-                ("FONTSIZE", (0, 0), (-1, -1), 9),
-                ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f8fafc")]),
-                ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#e2e8f0")),
-                ("PADDING", (0, 0), (-1, -1), 6),
-            ]))
-            story.append(t)
-            story.append(Spacer(1, 0.5*cm))
-
-            # Vulnerabilities table
-            if vulns:
-                story.append(Paragraph(f"Vulnerabilities ({len(vulns)})", h2_style))
-                vuln_data = [["Severity", "Type", "URL", "Parameter"]]
-                for v in vulns:
-                    vuln_data.append([
-                        v.get("severity", "").upper(),
-                        v.get("type", "")[:40],
-                        v.get("url", "")[:50],
-                        v.get("parameter", "")[:20],
-                    ])
-                vt = Table(vuln_data, colWidths=[2.5*cm, 5*cm, 6*cm, 3.5*cm])
-                vt.setStyle(TableStyle([
-                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1e293b")),
-                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-                    ("FONTSIZE", (0, 0), (-1, -1), 8),
-                    ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f8fafc")]),
-                    ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#e2e8f0")),
-                    ("PADDING", (0, 0), (-1, -1), 5),
-                ]))
-                story.append(vt)
-
-            story.append(Spacer(1, 0.5*cm))
-            story.append(Paragraph(
-                "<i>Generated by VulnScan Framework — For authorized testing only.</i>",
-                ParagraphStyle("footer", parent=styles["Normal"], fontSize=8, textColor=colors.grey)
-            ))
-
-            doc.build(story)
-
         except ImportError:
-            # Fallback: write basic text file with .pdf extension note
-            with open(path.replace(".pdf", "_note.txt"), "w") as f:
-                f.write("Install reportlab for PDF output: pip install reportlab\n")
+            path = self._path("txt")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("reportlab is not installed, so this is the report as text. pip install reportlab\n\n")
                 f.write(json.dumps(self.results, indent=2, default=str))
-            path = path.replace(".pdf", "_note.txt")
+            return path
 
+        r = self.results
+        vulns = self._by_severity(r.get("vulnerabilities", []))
+        score = r.get("risk_score", 0)
+        ink, soft, line, accent = (colors.HexColor(c) for c in ("#251430", "#64546d", "#dfd5e4", "#3d1f4a"))
+        base = getSampleStyleSheet()
+        title = ParagraphStyle("title", parent=base["Heading1"], fontSize=20, textColor=ink, spaceAfter=4)
+        lead = ParagraphStyle("lead", parent=base["Normal"], fontSize=10, textColor=soft, spaceAfter=16)
+        h2 = ParagraphStyle("h2", parent=base["Heading2"], fontSize=13, textColor=ink, spaceAfter=6)
+        cell = ParagraphStyle("cell", parent=base["Normal"], fontSize=8.5, leading=11, textColor=ink, wordWrap="CJK")
+        head = ParagraphStyle("head", parent=cell, textColor=colors.white)
+        look = TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), accent),
+            ("LINEBELOW", (0, 1), (-1, -1), 0.5, line),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("TOPPADDING", (0, 0), (-1, -1), 5),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+        ])
+
+        def grid(rows, widths):
+            cells = [[Paragraph(esc(x), head if i == 0 else cell) for x in row] for i, row in enumerate(rows)]
+            t = Table(cells, colWidths=[w * cm for w in widths], repeatRows=1)
+            t.setStyle(look)
+            return t
+
+        def count(level):
+            return str(sum(1 for v in vulns if str(v.get("severity", "")).lower() == level))
+
+        story = [
+            Paragraph("Scan report", title),
+            Paragraph(esc(f"{r.get('target', '')}, mode {r.get('mode', '')}, finished {when(r.get('scan_end', ''))}"), lead),
+            Paragraph("Summary", h2),
+            grid([["What", "Result"], ["Risk score", f"{score} of 100, {score_word(score).lower()}"], ["Critical", count("critical")],
+                  ["High", count("high")], ["Medium", count("medium")], ["Low", count("low")],
+                  ["Likely problems", str(len(r.get("ml_predictions", [])))]], [6, 11]),
+            Spacer(1, 0.6 * cm),
+        ]
+        if vulns:
+            story += [Paragraph("Findings", h2), grid([["Level", "Finding", "Address", "Parameter"]] + [
+                [str(v.get("severity", "")).capitalize(), v.get("type", ""), v.get("url", ""), v.get("parameter", "")] for v in vulns], [2, 5, 6.5, 3.5]), Spacer(1, 0.6 * cm)]
+        story.append(Paragraph(f"VulnScan Framework, by Ali AlEnezi. {NOTICE}", ParagraphStyle("foot", parent=base["Normal"], fontSize=8, textColor=soft)))
+        SimpleDocTemplate(path, pagesize=A4, rightMargin=2 * cm, leftMargin=2 * cm, topMargin=2 * cm, bottomMargin=2 * cm).build(story)
         return path

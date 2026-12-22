@@ -1,22 +1,8 @@
-"""
-ML-Powered Vulnerability Predictor
-====================================
-Uses scikit-learn to train a Random Forest + Gradient Boosting ensemble
-that predicts likely vulnerabilities based on reconnaissance data.
+"""Guesses what is likely to be wrong with a site from what the first stages saw.
 
-Feature Engineering:
-  - Technology stack presence (one-hot encoded)
-  - Open ports (binary flags for known risky ports)
-  - SSL certificate health
-  - Security header score
-  - Exposed path count
-  - Subdomain count
-  - WAF presence
-  - Server version disclosure
-  - CMS detected
-  - ...and more
-
-Outputs predictions with confidence scores and CVSS-mapped severity.
+17 rules written by hand always run: an open port or a technology points to the
+problems that usually come with it. A model is asked too when one was trained,
+a random forest and gradient boosting whose answers are averaged.
 """
 
 import os
@@ -40,20 +26,20 @@ RISKY_PORTS = [21, 22, 23, 25, 53, 80, 110, 139, 143, 443, 445,
                993, 995, 1433, 1521, 3306, 3389, 5432, 5900, 6379,
                8080, 8443, 8888, 9200, 27017]
 
-# Known vulnerability patterns mapped to tech/port combinations
+# what an open port or a technology usually brings with it; the percentages were set by hand
 RULE_ENGINE = [
     {
-        "name": "WordPress Core/Plugin Vulnerabilities",
+        "name": "WordPress core or plugin flaws",
         "condition": lambda f: f.get("has_wordpress", 0) == 1,
-        "predicted_vulns": ["CVE-2023-5561 (WordPress Auth Bypass)", "Plugin RCE via file upload", "XML-RPC brute force"],
+        "predicted_vulns": ["CVE-2022-21661, SQL injection in versions before 5.8.3", "CVE-2023-5561, author emails shown by the REST API", "File upload flaws in plugins", "Password guessing through XML-RPC"],
         "severity": "high",
         "confidence_base": 0.75,
         "cve_refs": ["CVE-2023-5561", "CVE-2022-21661"],
     },
     {
-        "name": "Exposed Redis Instance",
+        "name": "Exposed Redis",
         "condition": lambda f: f.get("port_6379", 0) == 1,
-        "predicted_vulns": ["Unauthenticated Redis access", "Remote code execution via Redis CONFIG"],
+        "predicted_vulns": ["Access with no password", "Code execution through the CONFIG command"],
         "severity": "critical",
         "confidence_base": 0.90,
         "cve_refs": ["CVE-2022-0543"],
@@ -61,47 +47,47 @@ RULE_ENGINE = [
     {
         "name": "Exposed Elasticsearch",
         "condition": lambda f: f.get("port_9200", 0) == 1,
-        "predicted_vulns": ["Unauthenticated data access", "Information disclosure", "Kibana CVE chain"],
+        "predicted_vulns": ["Data read with no sign-in", "Details of the cluster disclosed"],
         "severity": "critical",
         "confidence_base": 0.88,
         "cve_refs": ["CVE-2021-22145"],
     },
     {
-        "name": "RDP Exposure",
+        "name": "Exposed RDP",
         "condition": lambda f: f.get("port_3389", 0) == 1,
-        "predicted_vulns": ["BlueKeep (CVE-2019-0708)", "DejaBlue (CVE-2019-1181)", "Brute-force attack surface"],
+        "predicted_vulns": ["BlueKeep (CVE-2019-0708)", "DejaBlue (CVE-2019-1181)", "Password guessing"],
         "severity": "critical",
         "confidence_base": 0.82,
         "cve_refs": ["CVE-2019-0708", "CVE-2019-1181"],
     },
     {
-        "name": "SMB Exposure",
+        "name": "Exposed SMB",
         "condition": lambda f: f.get("port_445", 0) == 1,
-        "predicted_vulns": ["EternalBlue (MS17-010)", "SMB relay attacks", "Credential capture"],
+        "predicted_vulns": ["EternalBlue (MS17-010)", "SMB relay", "Capture of sign-in data"],
         "severity": "critical",
         "confidence_base": 0.85,
         "cve_refs": ["CVE-2017-0144", "CVE-2017-0145"],
     },
     {
-        "name": "No WAF Detected + Web Application Present",
+        "name": "Web application with no firewall seen in front",
         "condition": lambda f: f.get("waf_present", 0) == 0 and f.get("port_80", 0) + f.get("port_443", 0) > 0,
-        "predicted_vulns": ["Automated attack surface", "SQLi/XSS exploitation likely easier without WAF"],
+        "predicted_vulns": ["Attack strings reach the application unfiltered"],
         "severity": "medium",
         "confidence_base": 0.65,
         "cve_refs": [],
     },
     {
-        "name": "Outdated PHP Application",
+        "name": "PHP, with the server version on show",
         "condition": lambda f: f.get("has_php", 0) == 1 and f.get("server_version_disclosed", 0) == 1,
-        "predicted_vulns": ["PHP object injection", "RFI/LFI attacks", "Deprecated function exploits"],
+        "predicted_vulns": ["Object injection", "File inclusion", "Flaws in functions PHP has since removed"],
         "severity": "high",
         "confidence_base": 0.72,
         "cve_refs": [],
     },
     {
-        "name": "ASP.NET ViewState Tampering",
+        "name": "ASP.NET view state",
         "condition": lambda f: f.get("has_aspnet", 0) == 1,
-        "predicted_vulns": ["ViewState deserialization (CVE-2020-0688)", "MachineKey exposure"],
+        "predicted_vulns": ["Deserialisation of the view state (CVE-2020-0688)", "Exposed machine key"],
         "severity": "high",
         "confidence_base": 0.70,
         "cve_refs": ["CVE-2020-0688"],
@@ -109,71 +95,71 @@ RULE_ENGINE = [
     {
         "name": "Exposed MongoDB",
         "condition": lambda f: f.get("port_27017", 0) == 1,
-        "predicted_vulns": ["Unauthenticated MongoDB access", "NoSQL injection"],
+        "predicted_vulns": ["Access with no password", "NoSQL injection"],
         "severity": "critical",
         "confidence_base": 0.87,
         "cve_refs": [],
     },
     {
-        "name": "Exposed Jupyter Notebook",
+        "name": "Exposed Jupyter",
         "condition": lambda f: f.get("port_8888", 0) == 1,
-        "predicted_vulns": ["Unauthenticated RCE via Jupyter kernel"],
+        "predicted_vulns": ["Code execution with no sign-in"],
         "severity": "critical",
         "confidence_base": 0.92,
         "cve_refs": [],
     },
     {
-        "name": "Weak SSL Configuration",
+        "name": "Certificate close to its end",
         "condition": lambda f: f.get("ssl_expiry_days", 365) < 30,
-        "predicted_vulns": ["Certificate expiry → HTTPS degradation", "Man-in-the-middle risk"],
+        "predicted_vulns": ["The certificate runs out and browsers start to warn"],
         "severity": "high",
         "confidence_base": 0.80,
         "cve_refs": [],
     },
     {
-        "name": "Multiple Exposed Admin Paths",
+        "name": "Several sensitive paths answer",
         "condition": lambda f: f.get("exposed_paths_count", 0) >= 3,
-        "predicted_vulns": ["Admin panel exposure", "Config file disclosure", "Sensitive data leakage"],
+        "predicted_vulns": ["Exposed admin pages", "Configuration files within reach", "Leaked data"],
         "severity": "high",
         "confidence_base": 0.78,
         "cve_refs": [],
     },
     {
-        "name": "Large Attack Surface (Many Subdomains)",
+        "name": "Many subdomains",
         "condition": lambda f: f.get("subdomain_count", 0) >= 10,
-        "predicted_vulns": ["Subdomain takeover risk", "Forgotten/shadow IT exposure"],
+        "predicted_vulns": ["Subdomain takeover", "Forgotten systems"],
         "severity": "medium",
         "confidence_base": 0.60,
         "cve_refs": [],
     },
     {
-        "name": "Telnet Enabled",
+        "name": "Telnet is open",
         "condition": lambda f: f.get("port_23", 0) == 1,
-        "predicted_vulns": ["Plaintext credential interception", "MITM attacks"],
+        "predicted_vulns": ["Passwords read on the network"],
         "severity": "high",
         "confidence_base": 0.95,
         "cve_refs": [],
     },
     {
-        "name": "FTP Anonymous Access",
+        "name": "FTP is open",
         "condition": lambda f: f.get("port_21", 0) == 1,
-        "predicted_vulns": ["Anonymous FTP access", "FTP bounce attacks", "Credential sniffing"],
+        "predicted_vulns": ["Anonymous sign-in", "Passwords read on the network"],
         "severity": "medium",
         "confidence_base": 0.70,
         "cve_refs": [],
     },
     {
-        "name": "Django Debug Mode",
+        "name": "Django, with the server version on show",
         "condition": lambda f: f.get("has_django", 0) == 1 and f.get("server_version_disclosed", 0) == 1,
-        "predicted_vulns": ["Debug mode active — stack traces exposed", "SECRET_KEY leakage risk"],
+        "predicted_vulns": ["Debug mode may be on and show stack traces", "Leak of the SECRET_KEY"],
         "severity": "high",
         "confidence_base": 0.68,
         "cve_refs": [],
     },
     {
-        "name": "VNC Exposed",
+        "name": "Exposed VNC",
         "condition": lambda f: f.get("port_5900", 0) == 1,
-        "predicted_vulns": ["Unauthenticated VNC access", "Screen capture / keystroke injection"],
+        "predicted_vulns": ["Access with no password", "Screen and keyboard in the hands of someone else"],
         "severity": "critical",
         "confidence_base": 0.88,
         "cve_refs": [],
@@ -182,7 +168,7 @@ RULE_ENGINE = [
 
 
 class VulnPredictor:
-    """ML + Rule-based vulnerability predictor."""
+    """The rules, and the model when there is one."""
 
     def __init__(self, model_path: str = "models/vuln_predictor.pkl", verbose: bool = False):
         self.model_path = model_path
@@ -206,7 +192,7 @@ class VulnPredictor:
                 self.logger.debug(f"Failed to load model: {e}")
 
     def train(self, data_path: str):
-        """Train Random Forest + Gradient Boosting ensemble on labeled vuln data."""
+        """Train the model on a CSV file with one column for each feature and a vuln_type column."""
         try:
             import pandas as pd
             from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
@@ -259,7 +245,7 @@ class VulnPredictor:
             self.logger.info(f"  [+] Model saved to {self.model_path}")
 
         except ImportError:
-            self.logger.warning("  [!] scikit-learn not installed — ML training unavailable. pip install scikit-learn")
+            self.logger.warning("  [!] scikit-learn is not installed, so the model cannot be trained. pip install scikit-learn")
         except Exception as e:
             self.logger.error(f"  [!] Training error: {e}")
 
@@ -296,7 +282,7 @@ class VulnPredictor:
         # Sort by confidence
         predictions.sort(key=lambda x: x["confidence"], reverse=True)
 
-        self.logger.info(f"  [+] {len(predictions)} vulnerability predictions generated")
+        self.logger.info(f"  [+] {len(predictions)} likely problems")
         return predictions
 
     def _extract_features(self, recon_data: dict, port_data: dict) -> dict:
@@ -382,7 +368,7 @@ class VulnPredictor:
                 confidence = float(avg_proba[i])
                 if confidence >= 0.4:
                     predictions.append({
-                        "name": f"ML Prediction: {vuln_class}",
+                        "name": f"Model: {vuln_class}",
                         "predicted_vulns": [vuln_class],
                         "severity": "high" if confidence >= 0.7 else "medium",
                         "confidence": round(confidence, 2),
@@ -396,7 +382,7 @@ class VulnPredictor:
         return predictions
 
     def generate_sample_dataset(self, output_path: str = "data/sample_training_data.csv"):
-        """Generate a sample labeled CSV for ML training demo."""
+        """Write a CSV file of the right shape. Its values and labels are random, so do not trust a model trained on it."""
         import csv, random, os
         os.makedirs(os.path.dirname(output_path), exist_ok=True)
 

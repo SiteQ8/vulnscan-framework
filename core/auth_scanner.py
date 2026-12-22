@@ -1,12 +1,10 @@
 """
 Authentication & Access Control Scanner
-Tests for:
-  - Default credentials on common services
-  - Weak password policies
-  - JWT vulnerabilities
-  - HTTP Basic Auth exposure
-  - Cookie security flags
-  - Session fixation indicators
+Looks at:
+  - the flags of the cookies the home page sets
+  - 15 usual addresses of admin and sign-in pages
+  - default passwords on basic authentication and on the sign-in form
+  - the algorithm of any JSON web token the home page gives
 """
 
 import re
@@ -58,7 +56,7 @@ class AuthScanner:
     def _add_vuln(self, **kwargs):
         kwargs.setdefault("source", "auth_scan")
         self.vulnerabilities.append(kwargs)
-        self.logger.info(f"  [{kwargs.get('severity','').upper()}] {kwargs.get('type','')} — {kwargs.get('description','')[:80]}")
+        self.logger.info(f"  [{kwargs.get('severity','').upper()}] {kwargs.get('type','')}: {kwargs.get('description','')[:80]}")
 
     def _check_cookie_security(self):
         """Check for insecure cookie attributes."""
@@ -170,7 +168,7 @@ class AuthScanner:
                                 payload=token[:50] + "...",
                                 evidence=f"alg=none in JWT header",
                                 severity="critical",
-                                description="JWT uses 'none' algorithm — signature verification bypassed.",
+                                description="The token uses the 'none' algorithm, so its signature is not checked.",
                                 remediation="Reject JWTs with alg=none. Enforce strong algorithms (RS256, ES256).",
                             )
 
@@ -180,7 +178,7 @@ class AuthScanner:
                                 url=self.target,
                                 parameter="JWT",
                                 payload=token[:50] + "...",
-                                evidence=f"alg={alg} — susceptible to brute-force",
+                                evidence=f"alg={alg}, whose secret can be guessed offline",
                                 severity="medium",
                                 description=f"JWT signed with {alg}. Consider asymmetric algorithms.",
                                 remediation="Use RS256/ES256. Ensure secret is cryptographically random (256+ bits).",

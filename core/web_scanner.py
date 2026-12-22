@@ -1,10 +1,10 @@
 """
 Web Vulnerability Scanner
-Modular web vulnerability detection engine.
+Crawls the site, then runs each test on the addresses and forms it found.
 
-Supported modules:
-  sqli: SQL Injection (error-based, boolean-blind, time-based)
-  xss: Cross-Site Scripting (reflected, stored, DOM)
+Tests:
+  sqli: SQL Injection (error based and time based)
+  xss: Cross-Site Scripting (reflected)
   lfi: Local File Inclusion / Path Traversal
   rce: Remote Code Execution
   ssrf: Server-Side Request Forgery
@@ -25,8 +25,7 @@ from utils.logger import get_logger
 from utils.http_client import HTTPClient
 from utils.crawler import Crawler
 
-# ── Payload Libraries ──────────────────────────────────────────────────────────
-
+# Payload Libraries
 SQLI_PAYLOADS = {
     "error_based": [
         "'",
@@ -282,8 +281,7 @@ class WebVulnScanner:
         new_query = urllib.parse.urlencode(params)
         return parsed._replace(query=new_query).geturl()
 
-    # ── Module: SQL Injection ──────────────────────────────────────────────────
-
+    # SQL Injection
     def _test_sqli(self):
         urls_with_params = [u for u in self.crawled_urls if "?" in u]
         for url in urls_with_params:
@@ -330,7 +328,7 @@ class WebVulnScanner:
                         "SQL Injection (Time-Based Blind)", url, param, payload,
                         f"Response delayed {elapsed:.1f}s with SLEEP/WAITFOR payload",
                         "critical",
-                        f"Time-based blind SQL injection detected — parameter '{param}' delayed {elapsed:.1f}s.",
+                        f"Time-based blind SQL injection: parameter '{param}' delayed the answer by {elapsed:.1f}s.",
                         "Use parameterized queries. Avoid dynamic SQL construction.",
                     )
                     return
@@ -358,8 +356,7 @@ class WebVulnScanner:
             except Exception:
                 continue
 
-    # ── Module: Cross-Site Scripting ───────────────────────────────────────────
-
+    # Cross-Site Scripting
     def _test_xss(self):
         urls_with_params = [u for u in self.crawled_urls if "?" in u]
         for url in urls_with_params:
@@ -384,7 +381,7 @@ class WebVulnScanner:
                         "Cross-Site Scripting (Reflected)", url, param, payload,
                         f"Payload reflected unencoded in response",
                         "high",
-                        f"Reflected XSS in parameter '{param}' — user input rendered without encoding.",
+                        f"Reflected XSS: the page prints parameter '{param}' without encoding it.",
                         "HTML-encode all user-controlled output. Implement a strict Content Security Policy.",
                     )
                     return
@@ -412,8 +409,7 @@ class WebVulnScanner:
             except Exception:
                 continue
 
-    # ── Module: Local File Inclusion ───────────────────────────────────────────
-
+    # Local File Inclusion
     def _test_lfi(self):
         urls_with_params = [u for u in self.crawled_urls if "?" in u]
         for url in urls_with_params:
@@ -430,7 +426,7 @@ class WebVulnScanner:
                                         "Local File Inclusion", url, param, payload,
                                         re.search(pattern, resp.text).group(0),
                                         "critical",
-                                        f"LFI/Path traversal in '{param}' — able to read server files.",
+                                        f"Path traversal: parameter '{param}' can read files of the server.",
                                         "Whitelist allowed filenames. Never pass user-supplied paths to file functions.",
                                     )
                                     break
@@ -439,8 +435,7 @@ class WebVulnScanner:
                         except Exception:
                             continue
 
-    # ── Module: Remote Code Execution ─────────────────────────────────────────
-
+    # Remote Code Execution
     def _test_rce(self):
         urls_with_params = [u for u in self.crawled_urls if "?" in u]
         for url in urls_with_params:
@@ -457,7 +452,7 @@ class WebVulnScanner:
                                         "Remote Code Execution", url, param, payload,
                                         re.search(pattern, resp.text).group(0),
                                         "critical",
-                                        f"RCE detected in '{param}' — OS command output returned.",
+                                        f"Command injection: parameter '{param}' returned the output of a system command.",
                                         "Never pass user input to OS command functions. Use allowlists.",
                                     )
                                     break
@@ -466,8 +461,7 @@ class WebVulnScanner:
                         except Exception:
                             continue
 
-    # ── Module: SSRF ───────────────────────────────────────────────────────────
-
+    # SSRF
     def _test_ssrf(self):
         urls_with_params = [u for u in self.crawled_urls if "?" in u]
         for url in urls_with_params:
@@ -484,7 +478,7 @@ class WebVulnScanner:
                                     "Server-Side Request Forgery (SSRF)", url, param, payload,
                                     "Internal resource accessed via SSRF",
                                     "critical",
-                                    f"SSRF in '{param}' — server fetched internal resource.",
+                                    f"SSRF: parameter '{param}' made the server fetch an internal address.",
                                     "Validate and whitelist allowed URL schemes/hosts. Block internal IP ranges.",
                                 )
                                 break
@@ -493,8 +487,7 @@ class WebVulnScanner:
                         except Exception:
                             continue
 
-    # ── Module: XXE ────────────────────────────────────────────────────────────
-
+    # XXE
     def _test_xxe(self):
         for url in self.crawled_urls:
             for payload in XXE_PAYLOADS:
@@ -508,15 +501,14 @@ class WebVulnScanner:
                             "XML External Entity Injection (XXE)", url, "xml-body", payload,
                             "External entity content included in response",
                             "critical",
-                            "XXE injection — XML parser resolves external entities.",
+                            "XXE: the XML parser resolves external entities.",
                             "Disable external entity processing in XML parsers. Use safe parser configurations.",
                         )
                         break
                 except Exception:
                     continue
 
-    # ── Module: CSRF ───────────────────────────────────────────────────────────
-
+    # CSRF
     def _test_csrf(self):
         for form in self.forms:
             if form.get("method", "get").lower() == "post":
@@ -533,8 +525,7 @@ class WebVulnScanner:
                         "Add CSRF tokens (synchronizer token pattern) to all state-changing forms. Use SameSite cookies.",
                     )
 
-    # ── Module: Open Redirect ──────────────────────────────────────────────────
-
+    # Open Redirect
     def _test_open_redirect(self):
         redirect_payloads = [
             "https://evil.com",
@@ -566,8 +557,7 @@ class WebVulnScanner:
                         except Exception:
                             continue
 
-    # ── Module: IDOR ───────────────────────────────────────────────────────────
-
+    # IDOR
     def _test_idor(self):
         for url in self.crawled_urls:
             params = self._extract_params(url)
@@ -588,15 +578,14 @@ class WebVulnScanner:
                                         "Insecure Direct Object Reference (IDOR)", url, param, str(test_id),
                                         f"Different content returned for ID {test_id}",
                                         "high",
-                                        f"Possible IDOR in '{param}' — different object accessible by changing ID.",
+                                        f"Possible IDOR: changing the number in '{param}' returned another object.",
                                         "Implement proper authorization checks. Use indirect references (UUIDs) instead of sequential IDs.",
                                     )
                                     break
                             except Exception:
                                 continue
 
-    # ── Module: Security Headers ───────────────────────────────────────────────
-
+    # Security Headers
     def _test_headers(self):
         try:
             resp = self.http.get(self.target)

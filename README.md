@@ -1,324 +1,158 @@
+<!-- logo -->
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="about/logo-dark.svg">
+    <img src="about/logo.svg" height="84" alt="VulnScan Framework">
+  </picture>
+</p>
+<!-- /logo -->
+
 # VulnScan Framework
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Python-3.8%2B-blue?logo=python&logoColor=white" alt="Python">
-  <img src="https://img.shields.io/badge/License-MIT-green" alt="MIT License">
-  <img src="https://img.shields.io/badge/Status-Active-brightgreen" alt="Active">
-  <img src="https://img.shields.io/badge/Modules-10%2B-orange" alt="Modules">
-  <img src="https://img.shields.io/badge/ML-Powered-purple?logo=scikit-learn" alt="ML Powered">
-</p>
+A scanner in Python that goes through one web server in stages. It notes what the site shows about itself, looks for open ports, tests the pages and the forms, tries the sign-in, and writes one report with the findings and how to fix each of them.
 
-<p align="center">
-  <strong>Automated Penetration Testing & Vulnerability Scanning Framework</strong><br>
-  <em>ML-powered · Modular · Open Source · All-in-one</em>
-</p>
+![A report with made-up findings](media/report.png)
 
-> ⚠️ **LEGAL DISCLAIMER**: This tool is intended for **authorized security testing only**. Using VulnScan against systems you do not have explicit permission to test is illegal and unethical. The authors are not responsible for any misuse. Always obtain written authorization before testing.
+## Before you run it
 
----
+**Use it only on systems you own or have written permission to test**, and on a test copy rather than the live system:
 
-## Features
+- It sends attack strings to every parameter and form it finds. One of the SQL strings is `1; DROP TABLE users--`, and a site that is open to injection can really lose that table.
+- It posts to forms, so it can leave test records behind.
+- It tries up to eight default passwords on the sign-in form and five on basic authentication, which can lock an account.
+- It does not wait between requests unless you tell it to, with `--rate-limit`.
 
-| Feature | Description |
-|---|---|
-| 🌐 **Web Reconnaissance** | DNS enum, WHOIS, SSL inspection, subdomain brute-force, WAF detection, tech fingerprinting |
-| 🔌 **Port & Service Scanning** | Multi-threaded TCP scanning with banner grabbing and version detection |
-| 🐛 **Web Vulnerability Scanning** | SQLi, XSS, LFI, RCE, SSRF, XXE, CSRF, IDOR, Open Redirect |
-| 🔐 **Auth Testing** | Default credentials, JWT flaws, cookie security, admin panel enumeration |
-| 🤖 **ML Predictions** | Random Forest + Gradient Boosting ensemble predicts vulnerabilities from recon data |
-| 📊 **Professional Reports** | Beautiful HTML, JSON, and PDF reports with risk scoring |
-| ⚙️ **Modular Architecture** | Run specific modules, configure depth/threads/timeout, YAML config support |
-| 🔗 **Proxy Support** | Integrates with Burp Suite, ZAP, and other intercepting proxies |
+To learn how it works, run it against a practice application on your own machine, such as DVWA.
 
----
+## Run it
 
-## Quick Start
-
-### Prerequisites
-- Python 3.8+
-- `nslookup`, `whois` (optional, for enhanced recon)
-
-### Installation
+It needs Python 3.8 or later. `nslookup` and `whois` are used when they are installed.
 
 ```bash
-# Clone the repository
-git clone https://github.com/your-org/vulnscan-framework.git
+git clone https://github.com/SiteQ8/vulnscan-framework.git
 cd vulnscan-framework
-
-# Create virtual environment (recommended)
-python -m venv venv
-source venv/bin/activate  # Windows: venv\Scripts\activate
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Verify installation
-python main.py --help
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python main.py --target http://192.168.1.10 --rate-limit 0.5
 ```
 
----
-
-## Usage
-
-### Basic Usage
+Put the address of your own server in place of `192.168.1.10`. The report is saved in `reports/`.
 
 ```bash
-# Full scan (all phases)
-python main.py --target https://example.com --mode full
+# one stage
+.venv/bin/python main.py --target http://192.168.1.10 --mode recon
 
-# Quick reconnaissance only
-python main.py --target example.com --mode recon
+# the ports you choose
+.venv/bin/python main.py --target 192.168.1.10 --mode portscan --ports 22,80,443,8000-8100
 
-# Port scan a network range
-python main.py --target 192.168.1.0/24 --mode portscan --ports 1-65535
-
-# Web vulnerability scan with specific modules
-python main.py --target https://example.com --mode web --modules sqli,xss,lfi
-
-# Authenticated scan (with session cookies)
-python main.py --target https://example.com --mode full \
-  --cookies '{"session": "abc123", "auth_token": "xyz"}'
-
-# Full scan with Burp Suite proxy
-python main.py --target https://example.com --mode full --proxy http://127.0.0.1:8080
-
-# Generate all report formats
-python main.py --target https://example.com --mode full --output all
-
-# Verbose output with custom thread count
-python main.py --target https://example.com -v --threads 100
+# the web tests you choose, signed in, through a proxy that shows each request
+.venv/bin/python main.py --target http://192.168.1.10 --mode web --modules sqli,xss \
+  --cookies '{"session": "value"}' --proxy http://127.0.0.1:8080
 ```
 
-### ML-Powered Scanning
+## The stages
 
-```bash
-# Generate sample training dataset
-python -c "from ml.predictor import VulnPredictor; VulnPredictor().generate_sample_dataset()"
-
-# Train ML model on your own labeled data
-python main.py --target https://example.com --mode ml-predict --train-data data/my_vulns.csv
-
-# Use existing trained model
-python main.py --target https://example.com --mode full --ml-model models/vuln_predictor.pkl
-```
-
-### Config File Usage
-
-```bash
-# Use a YAML config file
-python main.py --target https://example.com --config config/default.yaml
-```
-
----
-
-## Architecture
-
-```
-vulnscan-framework/
-├── main.py                  # CLI entry point & orchestration
-├── core/
-│   ├── recon.py             # Reconnaissance engine
-│   ├── scanner.py           # Port & service scanner
-│   ├── web_scanner.py       # Web vulnerability scanner (10 modules)
-│   ├── auth_scanner.py      # Authentication & session testing
-│   └── reporter.py          # Report generator (HTML/JSON/PDF)
-├── ml/
-│   └── predictor.py         # ML vulnerability predictor
-├── modules/
-│   ├── web/                 # Extended web attack modules
-│   ├── network/             # Network-layer modules
-│   └── auth/                # Authentication modules
-├── utils/
-│   ├── http_client.py       # Thread-safe HTTP client
-│   ├── crawler.py           # Web crawler (BFS)
-│   └── logger.py            # Colored logging
-├── config/
-│   └── default.yaml         # Default configuration
-├── data/                    # Training datasets
-├── models/                  # Saved ML models
-├── reports/                 # Output reports
-└── tests/                   # Unit tests
-```
-
----
-
-## Scan Modes
-
-| Mode | Description | Phases Run |
+| Stage | Mode | What it does |
 |---|---|---|
-| `full` | Complete assessment | Recon + Ports + Web + Auth + ML |
-| `recon` | Passive/active information gathering | DNS, WHOIS, headers, SSL, subdomains |
-| `portscan` | TCP port scan with fingerprinting | Port scan, banner grab |
-| `web` | Web vulnerability testing | Crawl + 10 vuln modules |
-| `auth` | Authentication testing | Cookies, JWT, default creds, admin panels |
-| `ml-predict` | ML-only prediction | Feature extraction + model inference |
-| `report-only` | Re-generate report from existing results | Reporting only |
+| What the site shows | `recon` | DNS records, WHOIS, seven security headers, the certificate, 19 technologies, 10 application firewalls, 47 common subdomains, 27 common paths and the email addresses on the home page |
+| Open ports | `portscan` | Tries a TCP connection to each port, reads the banner and the version, and adds a note to 11 ports that are risky to expose |
+| Web tests | `web` | Follows the links of the site, three levels deep and 200 addresses at most, then runs the tests below |
+| Sign-in and sessions | `auth` | Looks at cookie flags, 15 usual addresses of admin and sign-in pages, default passwords, and the algorithm of JSON web tokens |
+| Rules and model | `ml-predict` | Points to what usually goes wrong with what the first two stages saw, so on its own it has nothing to say |
 
----
+`--mode full` runs all five and is the default. The report is an HTML page, and `--output` also takes `json`, `pdf` or `all`. DNS, WHOIS and email addresses are only in the JSON file.
 
-## Vulnerability Modules
+## The web tests
 
-| Module | Technique | Severity |
+All but the last run unless you name the ones you want with `--modules`.
+
+| Test | Where it tries | What counts as a finding |
 |---|---|---|
-| `sqli` | Error-based, blind boolean, time-based SQLi | Critical |
-| `xss` | Reflected, stored, DOM-based XSS | High |
-| `lfi` | Local File Inclusion, Path Traversal | Critical |
-| `rce` | OS command injection | Critical |
-| `ssrf` | Server-Side Request Forgery + IMDS | Critical |
-| `xxe` | XML External Entity injection | Critical |
-| `csrf` | Missing CSRF token detection | Medium |
-| `idor` | Insecure Direct Object Reference | High |
-| `redirect` | Open Redirect | Medium |
-| `headers` | Security header misconfigurations | Low-High |
+| `sqli` | Every parameter and form field | A database error in the page, or an answer that takes 4.5 seconds or more |
+| `xss` | Every parameter and form field | The page gives back the text it was sent |
+| `lfi` | Parameters with a name like file, path or page | Lines from a file of the server |
+| `rce` | Parameters with a name like cmd, exec or ping | The output of a system command |
+| `ssrf` | Parameters with a name like url, link or callback | Words that belong to an internal address |
+| `xxe` | Every address, with a body in XML | Lines from a file of the server |
+| `csrf` | Forms that post | No field that looks like a token |
+| `redirect` | Parameters with a name like next, url or return | A redirect to the address it was given |
+| `headers` | The home page | Any of six security headers is missing, or a header gives the software away |
+| `idor` | Parameters that hold a number | Another page for a number close to it |
 
----
+## The rules and the model
 
-## Machine Learning Engine
+Seventeen rules written by hand always run. An exposed Redis, for example, points to access with no password. Their percentages were set by hand too: they put the list in order and measure nothing.
 
-VulnScan's ML subsystem uses a **Random Forest + Gradient Boosting ensemble** to predict likely vulnerabilities before active exploitation attempts.
-
-### How It Works
-
-1. **Feature Extraction**: Converts recon results into a numeric feature vector:
-   - Technology stack (WordPress, PHP, Laravel, etc.)
-   - Open port flags (Redis, MongoDB, RDP, etc.)
-   - SSL/TLS health metrics
-   - Security header completeness score
-   - Exposed paths count
-   - Subdomain count
-   - WAF presence
-   - Server version disclosure
-
-2. **Rule Engine**: 17 hand-crafted rules for deterministic high-confidence predictions
-
-3. **ML Model**: Trained classifier predicts vulnerability classes with confidence scores
-
-4. **Risk Scoring**: Combines finding severity with ML confidence into a 0-100 risk score
-
-### Training Your Own Model
-
-```python
-from ml.predictor import VulnPredictor
-
-# Generate sample dataset to understand the expected format
-predictor = VulnPredictor()
-predictor.generate_sample_dataset("data/sample.csv")
-
-# Train on your labeled dataset
-# CSV must have feature columns + 'vuln_type' label column
-predictor.train("data/your_labeled_data.csv")
-```
-
-Expected CSV format:
-```csv
-has_wordpress,port_6379,ssl_valid,security_header_issues,...,vuln_type
-1,0,1,4,...,XSS
-0,1,0,6,...,RCE
-```
-
----
-
-## Sample Report
-
-Reports include:
-- **Risk Score** (0-100) with severity breakdown
-- **Executive Summary** table
-- **Vulnerability table** with type, URL, parameter, description, remediation
-- **ML Predictions** with confidence percentages and CVE references
-- **Open Ports** with service details and risk notes
-- **Discovered Subdomains**
-- **Exposed Sensitive Paths**
-- **Technology Stack** detected
-- **SSL/TLS** certificate details
-
----
-
-## Configuration
-
-Edit `config/default.yaml` to customize default behavior:
-
-```yaml
-scan:
-  threads: 50
-  timeout: 10
-  depth: 3
-  rate_limit: 0.5   # Add delay between requests
-
-web_scanner:
-  default_modules: [sqli, xss, lfi, rce, ssrf, xxe, csrf, headers]
-
-ml:
-  confidence_threshold: 0.6
-```
-
----
-
-## Integrations
-
-| Tool | How to Integrate |
-|---|---|
-| **Burp Suite** | `--proxy http://127.0.0.1:8080` |
-| **OWASP ZAP** | `--proxy http://127.0.0.1:8090` |
-| **Shodan** | Add `SHODAN_API_KEY` env var (coming soon) |
-| **Slack alerts** | Configure webhook in `config/local.yaml` (coming soon) |
-
----
-
-## Running Tests
+A model is used only when you train one on your own data, a random forest and gradient boosting whose answers are averaged. No model and no data come with the tool. This writes a CSV file that shows the columns:
 
 ```bash
-pip install pytest pytest-cov
-pytest tests/ -v --cov=.
+.venv/bin/python -c "from ml.predictor import VulnPredictor; VulnPredictor().generate_sample_dataset()"
 ```
 
----
+Its 500 rows are random numbers, so a model trained on them knows nothing. With your own file, add `--train-data data/my_data.csv` to a full scan. The model is kept as a Python pickle, which can run code when it is opened, so never load one that someone else made.
 
-## Contributing
+## Options
 
-Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
+`main.py --help` lists them all. `--cookies`, `--headers` and `--proxy` apply to the web tests only. `--config` reads a YAML file, and [config/default.yaml](config/default.yaml) says which options it can set.
 
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/new-module`)
-3. Write tests for new functionality
-4. Submit a pull request
+## Read the findings with care
 
-### Adding a New Vulnerability Module
+- `xss` reports a page that gives the text back even when the page encodes it properly. Look at the source of the page before you call it a flaw.
+- `sqli` takes any slow page for an injection that waits.
+- An ordinary sign-in page at `/login` is reported as an exposed admin page.
+- The score adds points and stops at 100. A site that only lacks the six headers already has 57.
+- The notes on ports and the likely problems are pointers. Nothing was tested for them.
+- One host at a time: a range such as `192.168.1.0/24` is read as its first address.
+- The web and sign-in stages need the `http://` or `https://` in the target.
+- `--mode report-only` writes an empty report, and nothing reads `--wordlist` yet.
 
-1. Add your payloads and detection logic to `core/web_scanner.py`
-2. Register the method in `module_map` inside `WebVulnScanner.scan()`
-3. Add the module name to `DEFAULT_MODULES`
-4. Write a test in `tests/`
+## Work on it
 
----
+```bash
+.venv/bin/pip install pytest
+.venv/bin/python -m pytest tests
+```
 
-## Roadmap
+The tests need no server. [CONTRIBUTING.md](CONTRIBUTING.md) says how to add a web test or a rule.
 
-- [ ] Nuclei template integration
-- [ ] Shodan / Censys passive recon
-- [ ] GraphQL vulnerability testing
-- [ ] OAuth 2.0 / OIDC testing
-- [ ] API security testing (REST/GraphQL)
-- [ ] Subdomain takeover detection
-- [ ] Docker image
-- [ ] Web UI dashboard
-- [ ] CI/CD pipeline security checks
-- [ ] Slack / email alerting
+<!-- about -->
+## The author and the book
 
----
+<a href="https://cyberingulf.3li.info/"><img src="about/books-en.webp" width="360" align="right" alt="The two books standing side by side, the English textbook in front and the Arabic reference behind it"></a>
+
+VulnScan Framework is by [Ali AlEnezi](https://3li.info), a senior security architect in Kuwait who leads security architecture at one of the largest financial institutions in the country and chairs cybersecurity risk committees in the financial sector in Kuwait and the Arabian Gulf.
+
+Its information is used to update his textbook, [Cybersecurity in the Gulf](https://cyberingulf.3li.info/). Every false finding that turns up in practice is written down with its cause on the page of the tool, and the book takes its examples of how to read a scan report from there. It adds:
+
+- Ten tests of web pages, each with where it tries and what counts as a finding (chapter 9, Application Security and Open Banking)
+- A risk score of 57 out of 100 for nothing but six missing headers, as a case of a number that misleads (chapter 20, Offensive Security and Assurance)
+- What can be said about an exposed service before it is tested, and what it takes to be sure (chapter 20, Offensive Security and Assurance)
+
+<br clear="both">
+
+<div dir="rtl">
+
+## عن الأداة والكتاب
+
+<a href="https://gulfcyber.3li.info/"><img src="about/books-ar.webp" width="360" align="left" alt="الكتابان واقفان جنبا إلى جنب، المرجع العربي في الأمام والكتاب الإنجليزي خلفه"></a>
+
+أداة بلغة بايثون تفحص خادم ويب واحدا على مراحل، من المنافذ إلى الصفحات ثم الدخول، وتكتب تقريرا فيه كل ملاحظة ودرجتها وطريقة إصلاحها.
+
+أعدها [علي العنزي](https://3li.info)، وهو مهندس وقيادي في أمن المعلومات يقود هندسة الأمن في إحدى كبرى المؤسسات المالية في الكويت، ويرأس لجانا لمخاطر الأمن السيبراني في القطاع المالي في الكويت والخليج العربي.
+
+تستخدم معلومات الأداة في تحديث كتابه [«المرجع الخليجي الشامل في الأمن السيبراني»](https://gulfcyber.3li.info/).
+
+كل تنبيه كاذب يظهر عند التجربة يكتب في صفحة الأداة مع سببه، ومنه تؤخذ أمثلة الكتاب على قراءة تقارير الفحص.
+
+- درجة خطر تبلغ 57 من 100 لنقص ست ترويسات أمان وحدها، مثالا على رقم يضلل من لا يقرأ ما وراءه (الفصل 8، أمن الأنظمة ونقاط النهاية)
+- ما يقال عن خدمة مكشوفة قبل اختبارها، وما يلزم للتأكد منه (الفصل 8، أمن الأنظمة ونقاط النهاية)
+- عشرة اختبارات لصفحات الويب، ومع كل منها موضع تجربته وما يعد ثغرة (الفصل 9، أمن التطبيقات والتطوير الآمن)
+
+<br clear="both">
+
+</div>
+<!-- /about -->
 
 ## License
 
-MIT License, see [LICENSE](LICENSE) for details.
-
----
-
-## Ethics & Legal
-
-This tool must only be used for:
-- Authorized penetration tests with written scope of work
-- Bug bounty programs within defined scope
-- Testing your own infrastructure
-- CTF (Capture The Flag) competitions
-- Security research in isolated lab environments
-
-**Unauthorized use against systems you do not own or have explicit permission to test is illegal under the Computer Fraud and Abuse Act (CFAA), the Computer Misuse Act (UK), and equivalent laws worldwide.**
+MIT, see [LICENSE](LICENSE).

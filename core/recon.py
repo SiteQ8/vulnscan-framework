@@ -1,15 +1,12 @@
 """
 Reconnaissance Engine
-Performs passive and active information gathering:
-  - DNS enumeration & zone transfer attempts
-  - WHOIS lookup
-  - HTTP header analysis
-  - SSL/TLS certificate inspection
-  - Technology fingerprinting (Wappalyzer-style)
-  - Subdomain enumeration
-  - Google dorking helpers
-  - WAF detection
-  - Robots.txt & sitemap parsing
+What the site shows about itself:
+  - DNS records (A, MX, NS and TXT) and WHOIS
+  - response headers and the certificate
+  - the technologies its home page gives away
+  - whether a web application firewall answers an attack string
+  - which of 47 common subdomains and 27 common paths exist
+  - email addresses on the home page
 """
 
 import re
@@ -181,8 +178,8 @@ class ReconEngine:
 
             # Check for security header presence
             security_headers = {
-                "Strict-Transport-Security": "HSTS not set — downgrade attacks possible",
-                "Content-Security-Policy": "CSP missing — XSS risk elevated",
+                "Strict-Transport-Security": "HSTS is not set, so a first visit can be kept on plain HTTP",
+                "Content-Security-Policy": "No content security policy, so an injected script would run",
                 "X-Frame-Options": "Clickjacking protection absent",
                 "X-Content-Type-Options": "MIME-sniffing protection absent",
                 "Referrer-Policy": "Referrer policy not set",
@@ -316,7 +313,7 @@ class ReconEngine:
                 result = future.result()
                 if result:
                     found.append(result)
-                    self.logger.debug(f"  [subdomain] {result['subdomain']} → {result['ip']}")
+                    self.logger.debug(f"  [subdomain] {result['subdomain']} is {result['ip']}")
 
         return found
 
