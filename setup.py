@@ -15,6 +15,7 @@ setup(
     long_description_content_type="text/markdown",
     url="https://github.com/SiteQ8/vulnscan-framework",
     packages=find_packages(),
+    py_modules=["main"],
     python_requires=">=3.8",
     install_requires=requirements,
     entry_points={

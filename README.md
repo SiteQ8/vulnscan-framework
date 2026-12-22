@@ -17,8 +17,8 @@ A scanner in Python that goes through one web server in stages. It notes what th
 
 **Use it only on systems you own or have written permission to test**, and on a test copy rather than the live system:
 
-- It sends attack strings to every parameter and form it finds. One of the SQL strings is `1; DROP TABLE users--`, and a site that is open to injection can really lose that table.
-- It posts to forms, so it can leave test records behind.
+- It sends attack strings to every parameter and form it finds. None of them deletes or writes anything by itself, but one that lands inside an `UPDATE` can end the statement early, and then more rows change than the page meant to.
+- It follows every link of the site and posts to its forms, so it can leave test records behind, and a link that deletes something is followed too.
 - It tries up to eight default passwords on the sign-in form and five on basic authentication, which can lock an account.
 - It does not wait between requests unless you tell it to, with `--rate-limit`.
 
@@ -36,7 +36,7 @@ python3 -m venv .venv
 .venv/bin/python main.py --target http://192.168.1.10 --rate-limit 0.5
 ```
 
-Put the address of your own server in place of `192.168.1.10`. The report is saved in `reports/`.
+Put the address of your own server in place of `192.168.1.10`. The report is saved in `reports/`. To have it as a command as well, run `.venv/bin/pip install .` and then `.venv/bin/vulnscan`.
 
 ```bash
 # one stage
@@ -69,7 +69,7 @@ All but the last run unless you name the ones you want with `--modules`.
 | Test | Where it tries | What counts as a finding |
 |---|---|---|
 | `sqli` | Every parameter and form field | A database error in the page, or an answer that takes 4.5 seconds or more |
-| `xss` | Every parameter and form field | The page gives back the text it was sent |
+| `xss` | Every parameter and form field | The page prints the text it was sent without encoding it |
 | `lfi` | Parameters with a name like file, path or page | Lines from a file of the server |
 | `rce` | Parameters with a name like cmd, exec or ping | The output of a system command |
 | `ssrf` | Parameters with a name like url, link or callback | Words that belong to an internal address |
@@ -97,8 +97,9 @@ Its 500 rows are random numbers, so a model trained on them knows nothing. With 
 
 ## Read the findings with care
 
-- `xss` reports a page that gives the text back even when the page encodes it properly. Look at the source of the page before you call it a flaw.
 - `sqli` takes any slow page for an injection that waits.
+- `sqli` and `ssrf` look for words such as SQLite and localhost, so a page that has them anyway is reported too.
+- A page that answers with status 500 is not read, so a database error shown there is missed.
 - An ordinary sign-in page at `/login` is reported as an exposed admin page.
 - The score adds points and stops at 100. A site that only lacks the six headers already has 57.
 - The notes on ports and the likely problems are pointers. Nothing was tested for them.

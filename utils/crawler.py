@@ -51,9 +51,11 @@ class Crawler:
                         if link not in visited:
                             queue.append((link, depth + 1))
 
-                # Extract forms
-                page_forms = self._extract_forms(content, url)
-                forms.extend(page_forms)
+                # Extract forms. One that posts to another site, such as a newsletter
+                # service, is left alone, because the tests would run on that site.
+                for form in self._extract_forms(content, url):
+                    if urlparse(form["action"]).netloc == base_domain:
+                        forms.append(form)
 
             except Exception as e:
                 self.logger.debug(f"Crawl error on {url}: {e}")

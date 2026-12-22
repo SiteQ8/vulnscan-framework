@@ -278,7 +278,7 @@ class ReconEngine:
         waf_data = {"detected": False, "name": None, "confidence": 0}
         try:
             # Send a malicious-looking payload to trigger WAF
-            probe_url = f"{self.target}/?id=1' OR 1=1--&cmd=cat /etc/passwd&<script>alert(1)</script>"
+            probe_url = f"{self.target}/?id=1 UNION SELECT NULL--&cmd=cat /etc/passwd&<script>alert(1)</script>"
             response = self.http.get(probe_url)
             headers_str = str(dict(response.headers)).lower()
             body = response.text.lower()

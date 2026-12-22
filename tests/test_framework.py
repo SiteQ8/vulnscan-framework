@@ -5,9 +5,49 @@ import sys
 import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+import html
+import re
+import runpy
 import pytest
 import json
 from unittest.mock import MagicMock, patch
+from urllib.parse import parse_qsl, quote, urlparse
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+class Page:
+    """An answer of a made-up site."""
+
+    def __init__(self, text="", kind="text/html; charset=utf-8", status=200, location=None):
+        self.text, self.status_code, self.content = text, status, text.encode()
+        self.headers = {"Content-Type": kind}
+        if location:
+            self.headers["Location"] = location
+
+
+class Site:
+    """Stands in for the HTTP client: keeps what it is sent, and answers with a function of the values it gets."""
+
+    def __init__(self, answer):
+        self.answer, self.sent = answer, []
+
+    def get(self, url, **kwargs):
+        self.sent.append(url)
+        return self.answer(dict(parse_qsl(urlparse(url).query)))
+
+    def post(self, url, data=None, **kwargs):
+        self.sent.append((url, data))
+        return self.answer(data)
+
+
+def run_test(module, answer, url="http://192.168.1.10/page?q=x", forms=()):
+    """Runs one web test on one address of a made-up site and returns the findings and the site."""
+    from core.web_scanner import WebVulnScanner
+    scanner = WebVulnScanner("http://192.168.1.10")
+    scanner.http, scanner.crawled_urls, scanner.forms = Site(answer), {url}, list(forms)
+    getattr(scanner, f"_test_{module}")()
+    return scanner.vulnerabilities, scanner.http
 
 
 # Port Scanner
@@ -87,6 +127,79 @@ class TestWebScanner:
         sample = "root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin"
         matched = any(re.search(p, sample) for p in LFI_SUCCESS_PATTERNS)
         assert matched
+
+
+# What the web tests send
+class TestStringsAreHarmless:
+    def test_no_sql_string_can_change_data(self):
+        from core.web_scanner import SQLI_PAYLOADS
+        writes = r"\b(drop|delete|update|insert|alter|create|truncate|into|exec|execute|shutdown|or)\b|xp_"
+        for group in SQLI_PAYLOADS.values():
+            for text in group:
+                assert not re.search(writes, text, re.I), text
+
+    def test_firewall_probe_holds_no_or(self):
+        from core.recon import ReconEngine
+        engine = ReconEngine("http://192.168.1.10")
+        engine.http = Site(lambda values: Page())
+        engine._detect_waf()
+        assert len(engine.http.sent) == 1
+        assert not re.search(r"\bor\b", engine.http.sent[0], re.I)
+
+    def test_no_string_points_to_a_real_site(self):
+        with open(os.path.join(ROOT, "core", "web_scanner.py"), encoding="utf-8") as f:
+            names = set(re.findall(r"[\w-]+\.(?:com|net|org)\b", f.read()))
+        assert names == {"example.com"}
+
+
+# What counts as a finding
+class TestFindings:
+    def test_encoded_text_is_not_xss(self):
+        pages = {
+            "everything encoded": lambda v: Page(f"<p>{html.escape(v['q'])}</p>"),
+            "quotes left alone": lambda v: Page(f"<p>{html.escape(v['q'], quote=False)}</p>"),
+            "part of a link": lambda v: Page(f"<a href='/find?q={quote(v['q'])}'>next</a>"),
+            "an answer in JSON": lambda v: Page(json.dumps(v), kind="application/json"),
+        }
+        for name, page in pages.items():
+            assert run_test("xss", page)[0] == [], name
+
+    def test_text_printed_as_it_came_is_xss(self):
+        found, _ = run_test("xss", lambda v: Page(f"<p>{v['q']}</p>"))
+        assert [v["type"] for v in found] == ["Cross-Site Scripting (Reflected)"]
+        # encoding does not help when the whole address of a link comes from outside
+        found, _ = run_test("xss", lambda v: Page(f'<a href="{html.escape(v["q"])}">open</a>'))
+        assert [v["payload"] for v in found] == ["javascript:alert(1)"]
+
+    def test_xss_in_a_form(self):
+        field = {"name": "text", "type": "text", "value": ""}
+        form = {"action": "http://192.168.1.10/comment", "method": "post", "inputs": [field]}
+        assert run_test("xss", lambda v: Page(html.escape(v.get("text", ""))), forms=[form])[0] == []
+        found, _ = run_test("xss", lambda v: Page(v.get("text", "")), forms=[form])
+        assert [v["type"] for v in found] == ["Cross-Site Scripting (Form)"]
+
+    def test_redirect_must_leave_the_site(self):
+        at = "http://192.168.1.10/go?next=/"
+        inside = run_test("open_redirect", lambda v: Page(status=302, location="/login?next=" + v["next"]), at)[0]
+        away = run_test("open_redirect", lambda v: Page(status=302, location=v["next"]), at)[0]
+        assert inside == []
+        assert [v["type"] for v in away] == ["Open Redirect"]
+
+    def test_repeating_the_address_is_not_ssrf(self):
+        at = "http://192.168.1.10/fetch?url=x"
+        assert run_test("ssrf", lambda v: Page(f"<p>{html.escape(v['url'])} was not found</p>"), at)[0] == []
+        assert run_test("ssrf", lambda v: Page(f"<a href='?url={quote(v['url'], safe='')}'>again</a>"), at)[0] == []
+        assert len(run_test("ssrf", lambda v: Page("ami-id\ninstance-id"), at)[0]) == 1
+
+    def test_xxe_needs_lines_of_a_file(self):
+        assert run_test("xxe", lambda v: Page('<a href="http://127.0.0.1/">home</a>'))[0] == []
+        assert len(run_test("xxe", lambda v: Page("127.0.0.1\tlocalhost"))[0]) == 1
+
+    def test_rce_needs_the_output_of_a_command(self):
+        at = "http://192.168.1.10/find?query=x"
+        assert run_test("rce", lambda v: Page("<p>In total 12 results</p>"), at)[0] == []
+        listing = "<pre>total 48\ndrwx------ 2 www www 4096 index</pre>"
+        assert run_test("rce", lambda v: Page(listing if v["query"] == "; ls -la" else ""), at)[0] != []
 
 
 # Recon Engine
@@ -293,12 +406,30 @@ class TestCrawler:
         assert "username" in names
         assert "password" in names
 
+    def test_forms_of_another_site_are_left_alone(self):
+        from utils.crawler import Crawler
+        page = """<form action="/comment" method="post"><input name="text"></form>
+                  <form action="https://news.example/join" method="post"><input name="mail"></form>"""
+        _, forms = Crawler(Site(lambda values: Page(page))).crawl("http://192.168.1.10")
+        assert [f["action"] for f in forms] == ["http://192.168.1.10/comment"]
+
     def test_javascript_links_excluded(self):
         from utils.crawler import Crawler
         crawler = Crawler(http_client=None)
         html = '<a href="javascript:void(0)">JS Link</a>'
         links = crawler._extract_links(html, "https://example.com")
         assert not any("javascript" in l for l in links)
+
+
+# The installed command
+class TestSetup:
+    def test_the_command_finds_its_module(self, monkeypatch):
+        monkeypatch.chdir(ROOT)
+        with patch("setuptools.setup") as setup:
+            runpy.run_path("setup.py")
+        given = setup.call_args[1]
+        module = given["entry_points"]["console_scripts"][0].split("=")[1].split(":")[0]
+        assert module in given["py_modules"]
 
 
 if __name__ == "__main__":
