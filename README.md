@@ -86,7 +86,8 @@ Seventeen rules written by hand always run. An exposed Redis, for example, point
 A model is used only when you train one on your own data, a random forest and gradient boosting whose answers are averaged. No model and no data come with the tool. This writes a CSV file that shows the columns:
 
 ```bash
-.venv/bin/python -c "from ml.predictor import VulnPredictor; VulnPredictor().generate_sample_dataset()"
+.venv/bin/python -c \
+  "from ml.predictor import VulnPredictor; VulnPredictor().generate_sample_dataset()"
 ```
 
 Its 500 rows are random numbers, so a model trained on them knows nothing. With your own file, add `--train-data data/my_data.csv` to a full scan. The model is kept as a Python pickle, which can run code when it is opened, so never load one that someone else made.
