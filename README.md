@@ -123,7 +123,7 @@ The tests need no server. [CONTRIBUTING.md](CONTRIBUTING.md) says how to add a w
 
 VulnScan Framework is by [Ali AlEnezi](https://3li.info), a senior security architect in Kuwait who leads security architecture at one of the largest financial institutions in the country and chairs cybersecurity risk committees in the financial sector in Kuwait and the Arabian Gulf.
 
-Its information is used to update his textbook, [Cybersecurity in the Gulf](https://cyberingulf.3li.info/). Every false finding that turns up in practice is written down with its cause on the page of the tool, and the book takes its examples of how to read a scan report from there. It adds:
+Its information is used to update his textbook, [Cybersecurity in the Gulf](https://cyberingulf.3li.info/). Every false finding that turns up in practice is written down with its cause on the page of the tool, and the reader of the book learns from these not to believe every line of a scan report. It adds:
 
 - Ten tests of web pages, each with where it tries and what counts as a finding (chapter 9, Application Security and Open Banking)
 - A risk score of 57 out of 100 for nothing but six missing headers, as a case of a number that misleads (chapter 20, Offensive Security and Assurance)
@@ -143,7 +143,7 @@ Its information is used to update his textbook, [Cybersecurity in the Gulf](http
 
 تستخدم معلومات الأداة في تحديث كتابه [«المرجع الخليجي الشامل في الأمن السيبراني»](https://gulfcyber.3li.info/).
 
-كل تنبيه كاذب يظهر عند التجربة يكتب في صفحة الأداة مع سببه، ومنه تؤخذ أمثلة الكتاب على قراءة تقارير الفحص.
+كل تنبيه كاذب يظهر عند التجربة يكتب في صفحة الأداة مع سببه، فيتعلم منه قارئ الكتاب ألا يصدق كل سطر في تقرير الفحص.
 
 - درجة خطر تبلغ 57 من 100 لنقص ست ترويسات أمان وحدها، مثالا على رقم يضلل من لا يقرأ ما وراءه (الفصل 8، أمن الأنظمة ونقاط النهاية)
 - ما يقال عن خدمة مكشوفة قبل اختبارها، وما يلزم للتأكد منه (الفصل 8، أمن الأنظمة ونقاط النهاية)
