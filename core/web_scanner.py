@@ -467,6 +467,17 @@ class WebVulnScanner:
                             continue
 
     # SSRF
+    def _get_on_site(self, url: str):
+        """Follows redirects only while they stay on the site. One that leads to an internal address
+        is not fetched, because then this machine would answer and not the site."""
+        site = urllib.parse.urlparse(self.target).netloc
+        for _ in range(5):
+            resp = self.http.get(url, allow_redirects=False)
+            url = urllib.parse.urljoin(url, resp.headers.get("Location", ""))
+            if resp.status_code not in (301, 302, 303, 307, 308) or urllib.parse.urlparse(url).netloc != site:
+                break
+        return resp
+
     def _test_ssrf(self):
         urls_with_params = [u for u in self.crawled_urls if "?" in u]
         for url in urls_with_params:
@@ -476,7 +487,7 @@ class WebVulnScanner:
                     for payload in SSRF_PAYLOADS[:6]:
                         try:
                             test_url = self._inject_param(url, param, payload)
-                            resp = self.http.get(test_url)
+                            resp = self._get_on_site(test_url)
                             # without the address itself, which many pages only repeat
                             page = urllib.parse.unquote(html.unescape(resp.text)).replace(payload, "").lower()
                             if any(indicator in page for indicator in

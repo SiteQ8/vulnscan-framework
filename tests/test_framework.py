@@ -11,7 +11,7 @@ import runpy
 import pytest
 import json
 from unittest.mock import MagicMock, patch
-from urllib.parse import parse_qsl, quote, urlparse
+from urllib.parse import parse_qsl, quote, urljoin, urlparse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -32,9 +32,12 @@ class Site:
     def __init__(self, answer):
         self.answer, self.sent = answer, []
 
-    def get(self, url, **kwargs):
+    def get(self, url, allow_redirects=True, **kwargs):
         self.sent.append(url)
-        return self.answer(dict(parse_qsl(urlparse(url).query)))
+        page = self.answer(dict(parse_qsl(urlparse(url).query)))
+        if allow_redirects and "Location" in page.headers:  # the client follows unless it is told not to
+            return self.get(urljoin(url, page.headers["Location"]))
+        return page
 
     def post(self, url, data=None, **kwargs):
         self.sent.append((url, data))
@@ -190,6 +193,19 @@ class TestFindings:
         assert run_test("ssrf", lambda v: Page(f"<p>{html.escape(v['url'])} was not found</p>"), at)[0] == []
         assert run_test("ssrf", lambda v: Page(f"<a href='?url={quote(v['url'], safe='')}'>again</a>"), at)[0] == []
         assert len(run_test("ssrf", lambda v: Page("ami-id\ninstance-id"), at)[0]) == 1
+
+    def test_a_redirect_is_not_ssrf(self):
+        # the site only sends the visitor on, so what stands at that address was fetched from here and not by the site
+        def go(values):
+            return Page(status=302, location=values["url"]) if "url" in values else Page("localhost, ami-id")
+        found, site = run_test("ssrf", go, "http://192.168.1.10/go?url=/menu")
+        assert found == []
+        assert {urlparse(u).netloc for u in site.sent} == {"192.168.1.10"}
+
+    def test_ssrf_is_found_behind_a_redirect_of_the_site(self):
+        def fetch(values):
+            return Page(status=302, location="/result?id=7") if "url" in values else Page("ami-id")
+        assert len(run_test("ssrf", fetch, "http://192.168.1.10/fetch?url=x")[0]) == 1
 
     def test_xxe_needs_lines_of_a_file(self):
         assert run_test("xxe", lambda v: Page('<a href="http://127.0.0.1/">home</a>'))[0] == []
