@@ -309,7 +309,8 @@ class VulnPredictor:
         # SSL features
         ssl = recon_data.get("ssl_cert", {})
         features["ssl_valid"] = 1 if ssl.get("valid") else 0
-        features["ssl_expiry_days"] = ssl.get("days_remaining", 365)
+        # a certificate that was not read has no days left to count
+        features["ssl_expiry_days"] = ssl.get("days_remaining", 365) if ssl.get("valid") else 365
         features["ssl_issues_count"] = len(ssl.get("issues", []))
 
         # Header features

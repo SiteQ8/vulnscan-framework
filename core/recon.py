@@ -260,7 +260,8 @@ class ReconEngine:
         detected = []
         try:
             response = self.http.get(self.target)
-            content = response.text + str(dict(response.headers))
+            # each header on a line of its own, the way the signatures are written
+            content = response.text + "".join(f"\n{k}: {v}" for k, v in response.headers.items())
 
             for tech, patterns in TECH_SIGNATURES.items():
                 for pattern in patterns:

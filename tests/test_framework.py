@@ -248,6 +248,13 @@ class TestReconEngine:
         for tech, patterns in TECH_SIGNATURES.items():
             assert len(patterns) > 0, f"{tech} has no patterns"
 
+    def test_a_server_is_known_by_its_headers(self):
+        from core.recon import ReconEngine
+        engine, page = ReconEngine("http://192.168.1.10"), Page("<p>Hello</p>")
+        page.headers.update({"Server": "nginx/1.18.0", "X-Powered-By": "PHP/8.2"})
+        engine.http = Site(lambda values: page)
+        assert set(engine._fingerprint_tech()) == {"Nginx", "PHP"}
+
     def test_waf_signatures_not_empty(self):
         from core.recon import WAF_SIGNATURES
         assert "Cloudflare" in WAF_SIGNATURES
@@ -308,6 +315,15 @@ class TestMLPredictor:
         redis_preds = [p for p in predictions if "Redis" in p["name"]]
         assert len(redis_preds) > 0
         assert redis_preds[0]["severity"] == "critical"
+
+    def test_a_site_with_no_certificate_has_none_to_renew(self):
+        from ml.predictor import VulnPredictor
+        predictor = VulnPredictor(model_path="none.pkl")
+
+        def named(cert):
+            return [p["name"] for p in predictor.predict({"ssl_cert": cert}, {})]
+        assert named({"valid": False, "days_remaining": 0}) == []
+        assert named({"valid": True, "days_remaining": 12}) == ["Certificate close to its end"]
 
     def test_risk_scoring(self):
         from main import calculate_risk_score
