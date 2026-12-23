@@ -1,17 +1,14 @@
-<!-- logo -->
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="about/logo-dark.svg">
-    <img src="about/logo.svg" height="84" alt="VulnScan Framework">
-  </picture>
-</p>
-<!-- /logo -->
+# <img src="about/mark.svg" width="36" height="36" alt="" align="center"> VulnScan Framework
 
-# VulnScan Framework
+<!-- film -->
+![Ten seconds of VulnScan Framework: one command goes through the site of an invented shop from its ports to its sign-in page, then the report opens on the four critical findings](about/flow.gif)
 
-A scanner in Python that goes through one web server in stages. It notes what the site shows about itself, looks for open ports, tests the pages and the forms, tries the sign-in, and writes one report with the findings and how to fix each of them.
+Checks a web server layer by layer, from its open ports to its sign-in page, with a fix for every finding.
 
-![A report with made-up findings](media/report.png)
+**[How it works](https://github.3li.info/vulnscan-framework/)** | [بالعربية](#بالعربية)
+<!-- /film -->
+
+It goes through one web server in stages. It notes what the site shows about itself, looks for open ports, tests the pages and the forms, and tries the sign-in. Everything it finds goes into one report, with its level and how to fix it.
 
 ## Before you run it
 
@@ -118,37 +115,31 @@ Its 500 rows are random numbers, so a model trained on them knows nothing. With 
 The tests need no server. [CONTRIBUTING.md](CONTRIBUTING.md) says how to add a web test or a rule.
 
 <!-- about -->
-## The author and the book
+## In my textbook
 
-<a href="https://cyberingulf.3li.info/"><img src="about/books-en.webp" width="360" align="right" alt="The two books standing side by side, the English textbook in front and the Arabic reference behind it"></a>
+<a href="https://cyberingulf.3li.info/"><img src="about/books-en.webp" width="280" align="right" alt="The two books standing side by side, the English textbook in front and the Arabic reference behind it"></a>
 
-VulnScan Framework is by [Ali AlEnezi](https://3li.info), a senior security architect in Kuwait who leads security architecture at one of the largest financial institutions in the country and chairs cybersecurity risk committees in the financial sector in Kuwait and the Arabian Gulf.
+Chapter 9 of my textbook, [Cybersecurity in the Gulf](https://cyberingulf.3li.info/), takes the ten tests, each with where it tries and what counts as a finding. Chapter 20 takes the 57 points that six missing headers add up to, and what can be said about an exposed service before it is tested.
 
-Its information is used to update his textbook, [Cybersecurity in the Gulf](https://cyberingulf.3li.info/). Every false finding that turns up in practice is written down with its cause on the page of the tool, and the reader of the book learns from these not to believe every line of a scan report. It adds:
-
-- Ten tests of web pages, each with where it tries and what counts as a finding (chapter 9, Application Security and Open Banking)
-- A risk score of 57 out of 100 for nothing but six missing headers, as a case of a number that misleads (chapter 20, Offensive Security and Assurance)
-- What can be said about an exposed service before it is tested, and what it takes to be sure (chapter 20, Offensive Security and Assurance)
+VulnScan Framework is the work of [Ali AlEnezi](https://3li.info), a senior security architect in Kuwait. [My other tools](https://github.3li.info/)
 
 <br clear="both">
 
 <div dir="rtl">
 
-## عن الأداة والكتاب
+## بالعربية
 
-<a href="https://gulfcyber.3li.info/"><img src="about/books-ar.webp" width="360" align="left" alt="الكتابان واقفان جنبا إلى جنب، المرجع العربي في الأمام والكتاب الإنجليزي خلفه"></a>
+<!-- film-ar -->
+يفحص خادم الويب طبقة بعد طبقة، من منافذه المفتوحة إلى صفحة الدخول، ويكتب كيف تصلح كل ما وجده.
 
-أداة بلغة بايثون تفحص خادم ويب واحدا على مراحل، من المنافذ إلى الصفحات ثم الدخول، وتكتب تقريرا فيه كل ملاحظة ودرجتها وطريقة إصلاحها.
+**[شرحها](https://github.3li.info/vulnscan-framework/ar/)**
+<!-- /film-ar -->
 
-الأداة من إعداد [علي العنزي](https://3li.info)، وهو مهندس وقيادي في أمن المعلومات يقود هندسة الأمن في إحدى كبرى المؤسسات المالية في الكويت، ويرأس لجانا لمخاطر الأمن السيبراني في القطاع المالي في الكويت والخليج العربي.
+<a href="https://gulfcyber.3li.info/"><img src="about/books-ar.webp" width="280" align="left" alt="الكتابان واقفان جنبا إلى جنب، المرجع العربي في الأمام والكتاب الإنجليزي خلفه"></a>
 
-تستخدم معلومات الأداة في تحديث كتابه [«المرجع الخليجي الشامل في الأمن السيبراني»](https://gulfcyber.3li.info/).
+في الفصل التاسع من كتابي [«المرجع الخليجي الشامل في الأمن السيبراني»](https://gulfcyber.3li.info/) الاختبارات العشرة ومع كل منها أين يجرب وما الذي يعد ثغرة، وفي الفصل الثامن الدرجة 57 التي تجمعها ست ترويسات وحدها، وما يقال عن خدمة مكشوفة قبل أن تختبر.
 
-كل تنبيه كاذب يظهر عند التجربة يكتب في صفحة الأداة مع سببه، فيتعلم منه قارئ الكتاب ألا يصدق كل سطر في تقرير الفحص.
-
-- درجة خطر تبلغ 57 من 100 لنقص ست ترويسات أمان وحدها، مثالا على رقم يضلل من لا يقرأ ما وراءه (الفصل 8، أمن الأنظمة ونقاط النهاية)
-- ما يقال عن خدمة مكشوفة قبل اختبارها، وما يلزم للتأكد منه (الفصل 8، أمن الأنظمة ونقاط النهاية)
-- عشرة اختبارات لصفحات الويب، ومع كل منها موضع تجربته وما يعد ثغرة (الفصل 9، أمن التطبيقات والتطوير الآمن)
+&rlm;VulnScan Framework من عمل [علي العنزي](https://3li.info)، وهو مهندس وقيادي في أمن المعلومات في الكويت، و[هذه بقية أدواتي](https://github.3li.info/ar/).
 
 <br clear="both">
 
