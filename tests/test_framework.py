@@ -207,6 +207,12 @@ class TestFindings:
             return Page(status=302, location="/result?id=7") if "url" in values else Page("ami-id")
         assert len(run_test("ssrf", fetch, "http://192.168.1.10/fetch?url=x")[0]) == 1
 
+    def test_one_hole_is_one_finding(self):
+        # a parameter that lets many strings through is still one thing to mend
+        read = run_test("lfi", lambda v: Page("root:x:0:0:root:/root:/bin/sh"), "http://192.168.1.10/read?file=a")[0]
+        run = run_test("rce", lambda v: Page("uid=33(www)"), "http://192.168.1.10/find?query=x")[0]
+        assert (len(read), len(run)) == (1, 1)
+
     def test_xxe_needs_lines_of_a_file(self):
         assert run_test("xxe", lambda v: Page('<a href="http://127.0.0.1/">home</a>'))[0] == []
         assert len(run_test("xxe", lambda v: Page("127.0.0.1\tlocalhost"))[0]) == 1

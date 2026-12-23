@@ -416,55 +416,57 @@ class WebVulnScanner:
 
     # Local File Inclusion
     def _test_lfi(self):
-        urls_with_params = [u for u in self.crawled_urls if "?" in u]
-        for url in urls_with_params:
-            params = self._extract_params(url)
-            for param in params:
+        for url in [u for u in self.crawled_urls if "?" in u]:
+            for param in self._extract_params(url):
                 if any(kw in param.lower() for kw in ["file", "path", "page", "include", "dir", "doc", "view", "load"]):
-                    for payload in LFI_PAYLOADS:
-                        try:
-                            test_url = self._inject_param(url, param, payload)
-                            resp = self.http.get(test_url)
-                            for pattern in LFI_SUCCESS_PATTERNS:
-                                if re.search(pattern, resp.text, re.IGNORECASE):
-                                    self._add_vuln(
-                                        "Local File Inclusion", url, param, payload,
-                                        re.search(pattern, resp.text).group(0),
-                                        "critical",
-                                        f"Path traversal: parameter '{param}' can read files of the server.",
-                                        "Whitelist allowed filenames. Never pass user-supplied paths to file functions.",
-                                    )
-                                    break
-                            if self.rate_limit:
-                                time.sleep(self.rate_limit)
-                        except Exception:
-                            continue
+                    self._lfi_param(url, param)
+
+    def _lfi_param(self, url: str, param: str):
+        for payload in LFI_PAYLOADS:
+            try:
+                resp = self.http.get(self._inject_param(url, param, payload))
+                for pattern in LFI_SUCCESS_PATTERNS:
+                    found = re.search(pattern, resp.text, re.IGNORECASE)
+                    if found:
+                        self._add_vuln(
+                            "Local File Inclusion", url, param, payload,
+                            found.group(0),
+                            "critical",
+                            f"Path traversal: parameter '{param}' can read files of the server.",
+                            "Whitelist allowed filenames. Never pass user-supplied paths to file functions.",
+                        )
+                        return  # One confirmation per param is enough
+                if self.rate_limit:
+                    time.sleep(self.rate_limit)
+            except Exception:
+                continue
 
     # Remote Code Execution
     def _test_rce(self):
-        urls_with_params = [u for u in self.crawled_urls if "?" in u]
-        for url in urls_with_params:
-            params = self._extract_params(url)
-            for param in params:
+        for url in [u for u in self.crawled_urls if "?" in u]:
+            for param in self._extract_params(url):
                 if any(kw in param.lower() for kw in ["cmd", "exec", "command", "run", "shell", "ping", "query"]):
-                    for payload in RCE_PAYLOADS:
-                        try:
-                            test_url = self._inject_param(url, param, payload)
-                            resp = self.http.get(test_url)
-                            for pattern in RCE_SUCCESS_PATTERNS:
-                                if re.search(pattern, resp.text):
-                                    self._add_vuln(
-                                        "Remote Code Execution", url, param, payload,
-                                        re.search(pattern, resp.text).group(0),
-                                        "critical",
-                                        f"Command injection: parameter '{param}' returned the output of a system command.",
-                                        "Never pass user input to OS command functions. Use allowlists.",
-                                    )
-                                    break
-                            if self.rate_limit:
-                                time.sleep(self.rate_limit)
-                        except Exception:
-                            continue
+                    self._rce_param(url, param)
+
+    def _rce_param(self, url: str, param: str):
+        for payload in RCE_PAYLOADS:
+            try:
+                resp = self.http.get(self._inject_param(url, param, payload))
+                for pattern in RCE_SUCCESS_PATTERNS:
+                    found = re.search(pattern, resp.text)
+                    if found:
+                        self._add_vuln(
+                            "Remote Code Execution", url, param, payload,
+                            found.group(0),
+                            "critical",
+                            f"Command injection: parameter '{param}' returned the output of a system command.",
+                            "Never pass user input to OS command functions. Use allowlists.",
+                        )
+                        return  # One confirmation per param is enough
+                if self.rate_limit:
+                    time.sleep(self.rate_limit)
+            except Exception:
+                continue
 
     # SSRF
     def _get_on_site(self, url: str):
