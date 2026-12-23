@@ -11,7 +11,7 @@ NOTICE = "Only for systems you own or have written permission to test."
 
 STYLE = """
 :root {
-  --ground: #faf7fb; --panel: #ffffff; --line: #dfd5e4; --ink: #251430; --soft: #64546d; --accent: #3d1f4a;
+  --ground: #fffaf0; --panel: #ffffff; --line: #e4dac4; --ink: #1e1a10; --soft: #5e5746; --accent: #12301f;
   --critical: #a11235; --high: #9a4600; --medium: #725500; --low: #3a673a; --info: #2c5c82;
 }
 * { box-sizing: border-box; }
@@ -24,7 +24,7 @@ code { font: .9375em ui-monospace, Menlo, Consolas, 'DejaVu Sans Mono', monospac
 header { background: var(--accent); color: #fff; padding: 32px 0; }
 header code { display: block; margin-top: 4px; font-size: 1.0625rem; }
 header dl { display: flex; flex-wrap: wrap; gap: 8px 40px; margin-top: 20px; }
-header dt { color: #d8c8df; font-size: .875rem; }
+header dt { color: #c6d8c3; font-size: .875rem; }
 .sum { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 32px 64px; align-items: center; padding: 36px 0; }
 .score { display: flex; align-items: baseline; gap: 12px; }
 .score b { font-size: 3.5rem; line-height: 1; }
@@ -254,7 +254,7 @@ class ReportGenerator:
         r = self.results
         vulns = self._by_severity(r.get("vulnerabilities", []))
         score = r.get("risk_score", 0)
-        ink, soft, line, accent = (colors.HexColor(c) for c in ("#251430", "#64546d", "#dfd5e4", "#3d1f4a"))
+        ink, soft, line, accent = (colors.HexColor(c) for c in ("#1e1a10", "#5e5746", "#e4dac4", "#12301f"))
         base = getSampleStyleSheet()
         title = ParagraphStyle("title", parent=base["Heading1"], fontSize=20, textColor=ink, spaceAfter=4)
         lead = ParagraphStyle("lead", parent=base["Normal"], fontSize=10, textColor=soft, spaceAfter=16)
